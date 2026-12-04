@@ -285,3 +285,19 @@ test('rows that round to the same value, and a tool without a number, are refuse
   assert.match(F.program(params('depth', { rows: [0.05, 0.1, 0.1] })).problem, /Two rows/);
   assert.match(F.program(params('tools', { tools: [Object.assign({}, T7, { number: 0 }), T5] })).problem, /Row A: the tool needs a tool number/);
 });
+
+// ncsender-feeds 0.2.0: a 0.5 mm 1-flute bit in aluminum starts at 24000 RPM
+// and 54 mm/min (0.1.1 gave it 150, 3.7x its chip). Columns under 50 mm/min
+// apart step by 1, so 5 of them don't round onto each other.
+test('a micro bit gets its own chip and distinct feed columns', () => {
+  const s = startingFeeds(0.5, 1, 'aluminum');
+  assert.deepEqual([s.rpm, s.feedMm], [24000, 54]);
+  assert.equal(F.stepFor('feed', 26, 60), 1);
+  assert.equal(F.stepFor('feed', 60, 150), 10);
+  for (const [d, n] of [[0.2, 2], [0.5, 1], [0.5, 2], [0.8, 2], [1, 2]]) for (const t of ['speeds', 'depth']) {
+    const f = startingFeeds(d, n, 'aluminum'), base = { rpm: f.rpm, feed: f.feedMm, depth: f.stepMm, dia: d };
+    const g = F.defaults(t, base, {}), cols = F.spread(g.cFrom, g.cTo, g.cols, F.stepFor('feed', g.cFrom, g.cTo));
+    assert.equal(new Set(cols).size, cols.length, `${d} mm ${n}fl ${t}: ${cols}`);
+    assert.ok(cols[0] > 0, `${d} mm ${t}: ${cols}`);
+  }
+});

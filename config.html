@@ -828,14 +828,22 @@ function startingFeeds(bitMm, flutes, material, limits, style, deep) {
   // 12000 RPM or the spindle's minimum (below it a hobby
   // spindle's torque falls off); one that still needs more there,
   // a surfacing bit, say, gets it, up to the machine's max feed ($110).
-  var cut = Math.min(m.maxChip, m.chip * bitMm), n = flutes || 2;
+  var d = bitMm > 0 ? bitMm : 0, cut = Math.min(m.maxChip, m.chip * d), n = flutes >= 1 ? flutes : 2;
   var startFeed = Math.min(L.maxFeed || 4000, 4000), slowest = Math.min(rpm, Math.max(L.minRpm || 0, 12000));
   var rpmLowered = rpm * n * cut > startFeed && rpm > slowest;
   if (rpmLowered) rpm = Math.max(slowest, Math.round(startFeed / (n * cut) / 100) * 100);
   var maxFeed = rpm <= slowest && rpm * n * cut > startFeed ? Math.max(startFeed, L.maxFeed || 0) : startFeed;
+  // A small bit whose chip makes less than 150 mm/min turns faster
+  // instead, up to the spindle's max, so the chip stays the material's.
+  // The feed is never raised past the chip: a heavier chip snaps a small
+  // bit, so at the spindle's max the feed may stay under 150.
+  // Not past the machine's max feed, nor for a bit already slowed for it.
+  var top = Math.floor(L.maxRpm || 24000), aim = Math.min(150, startFeed);
+  var rpmRaised = !rpmLowered && cut > 0 && rpm * n * cut < aim && rpm < top;
+  if (rpmRaised) rpm = Math.min(top, Math.ceil(aim / (n * cut) / 100) * 100);
   var perRev = rpm * n;
   var avg = Math.min(maxFeed, perRev * cut);
-  var raw = S.chip < 1 ? avg * (m.keepChip ? 1 : S.chip) : perRev * Math.min(m.maxChip, m.chip * bitMm * S.chip);
+  var raw = S.chip < 1 ? avg * (m.keepChip ? 1 : S.chip) : perRev * Math.min(m.maxChip, m.chip * d * S.chip);
   var D = deep || {}, step = Math.max(0.05, bitMm * m.stepdown * S.cut), passes = 0;
   if (D.compression && m.wood && D.depthMm > 0 && bitMm > 0) {
     var times = bitMm >= 9.5 && style !== 'aggressive' ? 1 : bitMm >= 6 ? 3 : bitMm >= 3 ? 2 : 1;
@@ -847,14 +855,14 @@ function startingFeeds(bitMm, flutes, material, limits, style, deep) {
   if (D.fluteMm > 0) step = Math.min(step, D.fluteMm);
   var pass = D.stepMm > 0 ? D.stepMm : step, ratio = bitMm > 0 ? pass / bitMm : 0;
   // deepChip: how much the deep pass took off the feed, after the caps.
-  var shallow = Math.min(maxFeed, Math.max(150, raw));
+  var shallow = Math.min(maxFeed, raw);
   if (!m.keepChip && ratio > 1 && raw > 0) {
     var eased = raw * Math.max(0.75, 1 - 0.125 * (ratio - 1)), least = Math.min(raw, perRev * (m.minChip || 0) * S.chip);
     raw = Math.max(eased, least);
   }
-  var exact = Math.min(maxFeed, Math.max(150, raw)), feed = Math.round(exact), deepChip = exact / shallow;
-  return { rpm: rpm, chipMm: exact / perRev, feedMm: feed, capped: raw > maxFeed, maxFeedMm: maxFeed, rpmLowered: rpmLowered, deepChip: deepChip, passes: passes,
-           plungeMm: Math.round(Math.min(L.maxPlunge || Infinity, startFeed * 0.3, Math.max(60, feed * 0.3))), stepMm: step, stepoverPct: Math.round(Math.min(0.9, m.stepover * S.cut) * 100) };
+  var exact = Math.min(maxFeed, raw), feed = Math.round(exact), deepChip = shallow > 0 ? exact / shallow : 1;
+  return { rpm: rpm, chipMm: exact / perRev, feedMm: feed, capped: raw > maxFeed, maxFeedMm: maxFeed, rpmLowered: rpmLowered, rpmRaised: rpmRaised, deepChip: deepChip, passes: passes,
+           plungeMm: Math.round(Math.min(L.maxPlunge || Infinity, startFeed * 0.3, Math.max(feed * 0.3, Math.min(60, feed * 0.5)))), stepMm: step, stepoverPct: Math.round(Math.min(0.9, m.stepover * S.cut) * 100) };
 }
 
 return { MATERIALS: MATERIALS, startingFeeds: startingFeeds };
@@ -975,7 +983,7 @@ var FeedsTest = (function () {
   function stepFor(kind, lo, hi) {
     var span = Math.abs(hi - lo);
     if (kind === 'rpm') return span >= 4000 ? 500 : 100;
-    if (kind === 'feed') return span >= 1000 ? 50 : 10;
+    if (kind === 'feed') return span >= 1000 ? 50 : span >= 50 ? 10 : 1;
     if (kind === 'depth') return span >= 2 ? 0.1 : 0.05;
     if (kind === 'stepover' || kind === 'feedPct') return span >= 20 ? 5 : 1;
     return 1;
@@ -1542,9 +1550,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
     if (!state.v.grids[test]) state.v.grids[test] = wholeFeeds(test, FeedsTest.defaults(test, state.base, limits()));
     return state.v.grids[test];
   }
-  // On an inch machine the feed columns are whole in/min, From and To too.
+  // On an inch machine the feed columns are whole in/min, From and To too,
+  // or tenths under 20 in/min (a small bit's feed).
+  function inchFeedStep(hi) { return hi < 20 * MM ? MM / 10 : MM; }
   function wholeFeeds(test, g) {
-    if (state.imperial && test !== 'tools') { g.cFrom = Math.max(1, Math.round(g.cFrom / MM)) * MM; g.cTo = Math.max(1, Math.round(g.cTo / MM)) * MM; }
+    if (state.imperial && test !== 'tools') {
+      var st = inchFeedStep(g.cTo);
+      g.cFrom = Math.max(1, Math.round(g.cFrom / st)) * st; g.cTo = Math.max(1, Math.round(g.cTo / st)) * st;
+    }
     return g;
   }
   function heldOf() {
@@ -1688,7 +1701,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
     var st = function (k, a, b) { return FeedsTest.stepFor(k, a, b); };
     var rows = kind ? FeedsTest.spread(g.rFrom, g.rTo, g.rows, kind === 'depth' ? (state.imperial ? 0.0254 : 0.05) : st(kind, g.rFrom, g.rTo)) : [];
     var cols = test === 'tools' ? FeedsTest.spread(g.cFrom, g.cTo, g.cols, 1)
-      : FeedsTest.spread(g.cFrom, g.cTo, g.cols, state.imperial ? MM : st('feed', g.cFrom, g.cTo));
+      : FeedsTest.spread(g.cFrom, g.cTo, g.cols, state.imperial ? inchFeedStep(g.cTo) : st('feed', g.cFrom, g.cTo));
     var t = oneTool();
     t.rpm = h.rpm; t.feed = state.base.feed; t.depth = h.depth; t.plunge = h.plunge;
     var mat = FEEDS.MATERIALS[v.material] || FEEDS.MATERIALS.mdf;
@@ -1943,7 +1956,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
       if (k === 'stepover') return { step: 5, min: 5, max: 100 };
       return { step: imp ? 0.01 : 0.25, min: 0 };
     }
-    if (id === 'ft-cFrom' || id === 'ft-cTo') return state.v.test === 'tools' ? { step: 5, min: 5, max: 300 } : { step: imp ? 5 : 100, min: 0 };
+    if (id === 'ft-cFrom' || id === 'ft-cTo') {
+      if (state.v.test === 'tools') return { step: 5, min: 5, max: 300 };
+      // A small bit's feed (under 500 mm/min) steps finer.
+      var small = state.base && state.base.feed < 500;
+      return { step: imp ? (small ? 0.5 : 5) : (small ? 10 : 100), min: 0 };
+    }
     if (id === 'ft-depth') return { step: imp ? 0.01 : 0.25, min: 0 };
     if (id === 'ft-labelD') return { step: imp ? 0.005 : 0.1, min: 0 };
     if (id === 'ft-labelH') return { step: imp ? 0.0625 : 1, min: 0, blankOk: true };
