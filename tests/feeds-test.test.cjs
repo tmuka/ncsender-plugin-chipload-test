@@ -75,15 +75,17 @@ test('defaults sit around the starting feeds and inside the machine', () => {
   assert.deepEqual([so.rFrom, so.rTo], [25, 70]);
 });
 
-test('refine: one step either side of the picked cell, as many cells as before', () => {
+test('refine: half a step either side of the picked cell, as many cells as before', () => {
   const o = { rFrom: 13500, rTo: 22500, rows: 3, cFrom: 1650, cTo: 3850, cols: 5 };
-  // row step 4500, column step 550: around 18000 and 2750
+  // row step 4500: 18000 -/+ 2250 = 15750..20250, to 500s: 16000 (31.5 up), 20500 (40.5 up)
+  // column step 550: 2750 -/+ 275 = 2475..3025, to 10s: 2480, 3030
   const n = F.refine('speeds', o, { row: 18000, col: 2750 }, LIM);
-  assert.deepEqual([n.rFrom, n.rTo, n.rows, n.cFrom, n.cTo, n.cols], [13500, 22500, 3, 2200, 3300, 5]);
+  assert.deepEqual([n.rFrom, n.rTo, n.rows, n.cFrom, n.cTo, n.cols], [16000, 20500, 3, 2480, 3030, 5]);
   // At the spindle's top the range shifts down rather than past it
   const top = F.refine('speeds', o, { row: 22500, col: 3850 }, LIM);
   assert.ok(top.rTo <= 24000 && top.rFrom >= 8000, JSON.stringify(top));
-  assert.equal(top.rTo - top.rFrom, 9000);
+  // 22500 + 2250 = 24750 is past 24000: shifted down to 19500..24000
+  assert.deepEqual([top.rFrom, top.rTo], [19500, 24000]);
   assert.ok(top.cTo <= 5000);
   // A second round is finer
   const again = F.refine('speeds', n, { row: 18000, col: 2750 }, LIM);
@@ -221,7 +223,7 @@ test('labels: letters, values or none; refused when too small for the bit', () =
   assert.ok(letters.labelH >= 3 * 6.35);
   assert.equal(F.layout(params('speeds', { labels: 'off' })).labels.length, 0);
   const tight = F.layout(params('speeds', { labels: 'values', rowText: (v) => String(v), colText: (v) => String(v), slotLength: 20, gap: 2 }));
-  assert.ok(tight.problems.some((p) => /labels are too small/.test(p)));
+  assert.ok(tight.problems.some((p) => /too long to label legibly/.test(p)));
   assert.match(F.program(params('speeds', { slotLength: 10 })).problem, /Slot Length must be at least 3x the bit/);
 });
 
@@ -244,4 +246,42 @@ test('works from startingFeeds for every material', () => {
       assert.ok(r.layout.cells.every((c) => c.feed > 0 && c.feed <= 5000 && c.depth > 0), m + ' ' + t);
     }
   }
+});
+
+test('values that round to nothing are refused, not cut (F0, a 0 % stepover)', () => {
+  // Feed From 20 to steps of 50 is 0
+  const f0 = F.program(params('speeds', { cols: [0, 1000] }));
+  assert.match(f0.problem, /Feed comes to 0/);
+  assert.equal(f0.gcode, '');
+  // A 0 % stepover row would step the pocket by nothing for ever
+  const s0 = F.program(params('stepover', { rows: [0, 35, 70] }));
+  assert.match(s0.problem, /Stepover comes to 0/);
+  assert.match(F.program(params('depth', { rows: [0, 1, 2] })).problem, /Depth of Cut comes to 0/);
+});
+
+test('messages in the machine units when given', () => {
+  const inch = (mm) => (mm / 25.4).toFixed(3) + ' in';
+  assert.match(F.program(params('speeds', { slotLength: 10, lenText: inch })).problem, /\(0\.750 in\)/);
+});
+
+test('depth grid: never past the flutes or one bit diameter, refused when typed past them', () => {
+  // 6.35 bit, 5 mm flutes, start 3.175: 1.5x = 4.7625, under both caps, down to 0.05s: 4.75
+  assert.equal(F.defaults('depth', { rpm: 18000, feed: 2743, depth: 3.175, stepoverPct: 45, dia: 6.35, fluteLength: 5 }, LIM).rTo, 4.75);
+  // Foam's 1x stepdown on a 6.35 bit with 5 mm flutes: startingFeeds caps at 5, 1.5x = 7.5 -> 5
+  const foam = F.defaults('depth', { rpm: 12000, feed: 2000, depth: 5, stepoverPct: 60, dia: 6.35, fluteLength: 5 }, LIM);
+  assert.equal(foam.rTo, 5);
+  // a 12.7 bit, 9.5 start: 1.5x = 14.25 -> one diameter, 12.7
+  assert.equal(F.defaults('depth', { rpm: 13000, feed: 4000, depth: 9.5, stepoverPct: 45, dia: 12.7 }, LIM).rTo, 12.7);
+  const past = F.program(params('depth', { rows: [2, 4, 6], tool: Object.assign({}, T5, { fluteLength: 5 }) }));
+  assert.match(past.problem, /past the flutes/);
+});
+
+test('unknown machine limits: feeds stop at the 4000 mm/min starting cap', () => {
+  const d = F.defaults('speeds', { rpm: 9000, feed: 4000, depth: 12.5, stepoverPct: 45 }, {});
+  assert.equal(d.cTo, 4000);
+});
+
+test('rows that round to the same value, and a tool without a number, are refused', () => {
+  assert.match(F.program(params('depth', { rows: [0.05, 0.1, 0.1] })).problem, /Two rows/);
+  assert.match(F.program(params('tools', { tools: [Object.assign({}, T7, { number: 0 }), T5] })).problem, /Row A: the tool needs a tool number/);
 });

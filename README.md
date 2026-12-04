@@ -22,7 +22,11 @@ what the test varies.
 - **Starting feeds** come from [ncsender-feeds](https://github.com/tmuka/ncsender-feeds) (`startingFeeds`), the same
   numbers as QuickCut, ncCAM and the other plugins: by the bit's diameter and flutes, the material and Conservative,
   Average or Aggressive, within the machine's `$110`/`$111`, `$112`, `$30` and `$31`. The first grid goes wide either
-  side of them; **Refine** narrows to one step either side of the picked cell, with as many cells as before.
+  side of them (feeds no faster than the machine's max, or 4000 mm/min when it can't be read; depths no deeper than
+  the flutes or one bit diameter); **Refine** narrows to half a step either side of the picked cell, with as many cells
+  as before, so 3 rows halve the range and 5 columns quarter it.
+- **Bits:** only end mills from the Tool Library are offered (flat, ball, bull nose, surfacing, compression); drills,
+  V-bits, thread mills, roundovers and the like are left out, since a slot or pocket would break them.
 - **The preview** colours each cell by its chip load against the material's: thin (may rub), near, heavy, very heavy.
 - **Labels:** rows A, B, C from the front, columns 1, 2, 3 from the left, engraved shallow with the same bit
   (or the values themselves, when they fit, or none). The program's header lists every cell's setting.

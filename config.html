@@ -983,13 +983,16 @@ var FeedsTest = (function () {
   var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
 
   // The first round's grid around the starting feeds. base: { rpm, feed,
-  // depth, stepoverPct } (startingFeeds' rpm, feedMm, stepMm, stepoverPct);
-  // lim: { maxFeed, maxRpm, minRpm }. Wide on purpose: every machine finds a
-  // good cell somewhere; Refine then narrows around it.
+  // depth, stepoverPct } (startingFeeds' rpm, feedMm, stepMm, stepoverPct),
+  // and the bit's dia and fluteLength when known; lim: { maxFeed, maxRpm,
+  // minRpm }. Wide on purpose: every machine finds a good cell somewhere;
+  // Refine then narrows around it. Feeds stop at the machine's max, or at
+  // 4000 mm/min (startingFeeds' starting cap) when it isn't known; depths
+  // at the flutes and at one bit diameter (a full-width slot).
   // Returns { rFrom, rTo, rows, cFrom, cTo, cols } (Tools: rows from the list).
   function defaults(test, base, lim) {
     lim = lim || {};
-    var maxFeed = lim.maxFeed > 0 ? lim.maxFeed : Infinity;
+    var maxFeed = lim.maxFeed > 0 ? lim.maxFeed : 4000;
     var maxRpm = lim.maxRpm > 0 ? lim.maxRpm : 24000, minRpm = lim.minRpm > 0 ? lim.minRpm : 0;
     var feedRange = function (lo, hi, n) {
       var a = Math.min(base.feed * lo, maxFeed), b = Math.min(base.feed * hi, maxFeed);
@@ -1004,7 +1007,12 @@ var FeedsTest = (function () {
       return mix(o, feedRange(0.6, 1.4, 5));
     }
     if (test === 'depth') {
-      o = { rFrom: round(base.depth * 0.5, 0.05), rTo: round(base.depth * 1.5, 0.05), rows: 3 };
+      var deepest = base.depth * 1.5;
+      if (base.fluteLength > 0) deepest = Math.min(deepest, base.fluteLength);
+      if (base.dia > 0) deepest = Math.min(deepest, base.dia);
+      var d0 = Math.min(round(base.depth * 0.5, 0.05), deepest), d1 = Math.floor(deepest / 0.05 + 1e-9) * 0.05;
+      d1 = +Math.max(d0, d1).toFixed(2);
+      o = { rFrom: d0, rTo: d1, rows: d1 - d0 >= 0.1 ? 3 : 1 };
       return mix(o, feedRange(0.7, 1.3, 4));
     }
     if (test === 'stepover') {
@@ -1017,9 +1025,10 @@ var FeedsTest = (function () {
   }
   function mix(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
 
-  // The next round around a picked cell: one row step and one column step
-  // either side, as many rows and columns as before, so each round is about
-  // (count - 1) / 2 times finer. o: the grid's { rFrom, rTo, rows, cFrom,
+  // The next round around a picked cell: half a row step and half a column
+  // step either side (to the midpoints with its neighbours), as many rows and
+  // columns as before, so each round is (count - 1) times finer: 3 rows
+  // halve the range, 5 columns quarter it. o: the grid's { rFrom, rTo, rows, cFrom,
   // cTo, cols }; cell: { row, col } values (row: RPM, depth or stepover;
   // col: feed, or % for Tools). Returns new settings (o is not changed).
   function refine(test, o, cell, lim) {
@@ -1027,7 +1036,7 @@ var FeedsTest = (function () {
     var n = mix(o, {});
     var around = function (v, from, to, count, lo, hi, kind) {
       var stepV = count > 1 ? Math.abs(to - from) / (count - 1) : Math.abs(v) * 0.2;
-      var a = v - stepV, b = v + stepV;
+      var a = v - stepV / 2, b = v + stepV / 2;
       if (a < lo) { b += lo - a; a = lo; }
       if (b > hi) { a = Math.max(lo, a - (b - hi)); b = hi; }
       var st = stepFor(kind, a, b);
@@ -1038,7 +1047,7 @@ var FeedsTest = (function () {
       : around(cell.col, o.cFrom, o.cTo, o.cols, 10, lim.maxFeed > 0 ? lim.maxFeed : 1e6, 'feed');
     n.cFrom = cr[0]; n.cTo = cr[1];
     if (test === 'speeds' || test === 'depth' || test === 'stepover') {
-      var lo = test === 'speeds' ? (lim.minRpm > 0 ? lim.minRpm : 1000) : test === 'depth' ? 0.05 : 1;
+      var lo = test === 'speeds' ? (lim.minRpm > 0 ? lim.minRpm : 5000) : test === 'depth' ? 0.05 : 1;
       var hi = test === 'speeds' ? (lim.maxRpm > 0 ? lim.maxRpm : 24000) : test === 'depth' ? 1e3 : 100;
       var rr = around(cell.row, o.rFrom, o.rTo, o.rows, lo, hi, test === 'speeds' ? 'rpm' : test);
       n.rFrom = rr[0]; n.rTo = rr[1];
@@ -1087,6 +1096,30 @@ var FeedsTest = (function () {
   // [strokes], labelDia, labelH, size: [w, h], problems: [] }.
   function layout(p) {
     var cells = settings(p), problems = [];
+    var len = p.lenText || function (mm) { return round(mm, 0.1) + ' mm'; };
+    // Values that round to nothing (a Feed From of 20 to steps of 50)
+    var none = function (what) { problems.push(what + ' comes to 0 in a cell: raise the From'); };
+    if (cells.some(function (s) { return !(s.feed > 0); })) none(p.test === 'tools' ? 'Feed %' : 'Feed');
+    if (cells.some(function (s) { return !(s.rpm > 0); })) none('Spindle RPM');
+    if (cells.some(function (s) { return !(s.depth > 0); })) none('Depth of Cut');
+    if (TESTS[p.test].cell === 'pocket' && cells.some(function (s) { return !(s.stepoverPct > 0); })) none('Stepover');
+    // Rows or columns rounded to the same value cut the same cell twice
+    var twice = function (list) { for (var i = 1; i < list.length; i++) if (list.indexOf(list[i]) < i) return true; return false; };
+    if (p.test !== 'tools' && twice(p.rows)) problems.push('Two rows come to the same value: fewer Rows, or a wider range');
+    if (twice(p.cols)) problems.push('Two columns come to the same value: fewer Columns, or a wider range');
+    // Past the flutes, the shank rubs and a slot packs with chips
+    cells.forEach(function (s) {
+      var fl = s.tool && s.tool.fluteLength;
+      if (fl > 0 && s.depth > fl + 1e-9 && !problems.some(function (q) { return /past the flutes/.test(q); })) {
+        problems.push('Depth of Cut ' + len(s.depth) + ' is past the flutes (' + len(fl) + ')');
+      }
+    });
+    // Tools: every row's tool must have a number to change to
+    if (p.test === 'tools') {
+      (p.tools || []).forEach(function (t, i) {
+        if (!(t.number > 0)) problems.push('Row ' + LETTERS.charAt(i) + ': the tool needs a tool number to change to');
+      });
+    }
     var pocket = TESTS[p.test].cell === 'pocket';
     var rowsN = p.test === 'tools' ? (p.tools || []).length : p.rows.length;
     var gap = Math.max(1, p.gap || 0);
@@ -1094,8 +1127,8 @@ var FeedsTest = (function () {
     cells.forEach(function (s) { maxDia = Math.max(maxDia, s.dia); });
     var cellW = pocket ? p.pocketSize : p.slotLength;
     if (!(cellW > 0)) problems.push(pocket ? 'Pocket Size must be more than 0' : 'Slot Length must be more than 0');
-    if (!pocket && cellW < 3 * maxDia) problems.push('Slot Length must be at least 3x the bit (' + round(3 * maxDia, 0.1) + ' mm)');
-    if (pocket && cellW < 3 * maxDia) problems.push('Pocket Size must be at least 3x the bit (' + round(3 * maxDia, 0.1) + ' mm)');
+    if (!pocket && cellW < 3 * maxDia) problems.push('Slot Length must be at least 3x the bit (' + len(3 * maxDia) + ')');
+    if (pocket && cellW < 3 * maxDia) problems.push('Pocket Size must be at least 3x the bit (' + len(3 * maxDia) + ')');
     // Row heights: a slot is the bit wide; a pocket is square.
     var rowH = [];
     for (var r = 0; r < rowsN; r++) {
@@ -1148,7 +1181,8 @@ var FeedsTest = (function () {
     if (mode !== 'off' && p.cols.length) {
       var wc = 0;
       for (var c = 0; c < p.cols.length; c++) wc = Math.max(wc, font.textWidth(colText(p.cols[c], c), 1));
-      var hc = Math.min(h, (cellW + gap - labelDia) / wc);
+      // a bit's width of wall between neighbouring labels, as between letters
+      var hc = Math.min(h, (cellW + gap - 2 * labelDia) / wc);
       smallest = Math.min(smallest, hc);
       var top = gridTop + pad;
       for (c = 0; c < p.cols.length; c++) {
@@ -1159,8 +1193,8 @@ var FeedsTest = (function () {
     // A label is legible when its strokes are well apart: about 3x the bit.
     if (mode !== 'off' && isFinite(smallest) && smallest < 3 * labelDia) {
       problems.push(mode === 'values'
-        ? 'The labels are too small for a ' + round(labelDia, 0.01) + ' mm bit: pick Letters, or a bigger Gap or Slot Length'
-        : 'The labels are too small for a ' + round(labelDia, 0.01) + ' mm bit: raise the Gap or Label Height');
+        ? 'The values are too long to label legibly with a ' + len(labelDia) + ' bit: pick A1, B2 labels, or a longer Slot Length'
+        : 'The labels are too small for a ' + len(labelDia) + ' bit: raise the Gap or Label Height');
     }
     // Everything, the labels' cut width too, right of and behind X0 Y0.
     var minX = 0, minY = 0, maxX = width, maxY = gridTop;
@@ -1210,6 +1244,8 @@ var FeedsTest = (function () {
     var L = layout(p), warnings = [], lines = [];
     if (L.problems.length) return { gcode: '', minutes: 0, warnings: L.problems, layout: L, problem: L.problems[0] };
     var lim = p.lim || {};
+    var feedT = p.feedText || function (mm) { return Math.round(mm) + ' mm/min'; };
+    var lenT = p.lenText || function (mm) { return num(mm) + ' mm'; };
     var clear = p.clearance > 0 ? p.clearance : 5, lead = p.lead > 0 ? Math.min(p.lead, clear) : Math.min(0.5, clear);
     var tan = Math.tan(clamp(p.rampAngle || 3, 0.5, 45) * Math.PI / 180);
     var rapid = p.rapid > 0 ? p.rapid : 3000;
@@ -1252,7 +1288,7 @@ var FeedsTest = (function () {
     var cells = L.cells.slice();
     cells.forEach(function (s) {
       if (lim.maxFeed > 0 && s.feed > lim.maxFeed) {
-        warnings.push(s.name + ': feed ' + Math.round(s.feed) + ' held to the machine max ' + Math.round(lim.maxFeed));
+        warnings.push(s.name + ': feed ' + feedT(s.feed) + ' held to the machine max ' + feedT(lim.maxFeed));
         s.feed = lim.maxFeed;
       }
       if (lim.maxRpm > 0 && s.rpm > lim.maxRpm) {
@@ -1264,9 +1300,6 @@ var FeedsTest = (function () {
         s.rpm = lim.minRpm;
       }
       s.chip = s.feed / (s.rpm * s.flutes);
-      var fl = s.tool && s.tool.fluteLength;
-      if (fl > 0 && s.depth > fl) warnings.push(s.name + ': depth ' + num(s.depth) + ' is past the flutes (' + num(fl) + ')');
-      if (!(s.depth > 0)) warnings.push(s.name + ': no depth to cut');
     });
     var plungeOf = function (s) {
       var pl = s.plunge > 0 ? s.plunge : s.feed * 0.3;
@@ -1317,8 +1350,7 @@ var FeedsTest = (function () {
     var order = cells.slice().sort(function (a, b) { return a.r - b.r || a.feed - b.feed || a.c - b.c; });
     order.forEach(function (s) {
       if (p.test === 'tools' && toolNow !== s.tool) {
-        if (!(s.tool.number > 0)) warnings.push('Row ' + LETTERS.charAt(s.r) + ': a tool with no number cannot be changed to');
-        else change(s.tool);
+        change(s.tool);
       }
       spindle(s.rpm);
       emit(cellNote(s, p.test));
@@ -1366,7 +1398,7 @@ var FeedsTest = (function () {
     }
     function pocketCell(s) {
       var r = s.dia / 2, x0 = s.x + r, x1 = s.x + s.w - r, y0 = s.y + r, y1 = s.y + s.h - r;
-      var step = s.dia * s.stepoverPct / 100, ys = [];
+      var step = Math.max(0.01, s.dia * s.stepoverPct / 100), ys = [];
       for (var yy = y0; yy < y1 - 1e-6; yy += step) ys.push(yy);
       ys.push(y1);
       var run = (s.depth + lead) / tan;
@@ -1388,6 +1420,7 @@ var FeedsTest = (function () {
       var lf = p.labelFeed > 0 ? p.labelFeed : (lt.feed || p.feed || 1000);
       var lp = p.labelPlunge > 0 ? p.labelPlunge : lf * 0.3;
       if (lim.maxFeed > 0) lf = Math.min(lf, lim.maxFeed);
+      if (lt.plunge > 0) lp = Math.min(lp, lt.plunge);
       if (lim.maxPlunge > 0) lp = Math.min(lp, lim.maxPlunge);
       if (spinning == null) spindle(lt.rpm || p.rpm);
       emit(note('Labels: ' + num(ld) + ' mm deep, F' + Math.round(lf)));
@@ -1470,15 +1503,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
     var m = t.metadata && t.metadata.flutes;
     return m > 0 ? Math.min(8, Math.round(m)) : flutesFromText((t.name || '') + ' ' + ((t.metadata && t.metadata.notes) || '')) || 2;
   }
-  // Cutters only: no probes, pens, drag knives or lasers.
-  function isCutter(t) { return !/probe|pen|knife|laser/i.test(t.type || '') && !/laser|\bpen\b|drag knife/i.test(t.name || '') && t.diameter > 0; }
+  // End mills only (flat, ball, bull nose, surfacing): no drills, V-bits,
+  // thread mills, chamfer or roundover bits, probes, pens, knives, lasers or
+  // pins, which a slot or a pocket would break. Tools need a number to be
+  // changed to.
+  function isCutter(t) {
+    var type = String(t.type || '').toLowerCase(), name = String(t.name || '');
+    if (type && !/^(flat|end ?mill|ball|ball ?nose|bull ?nose|surfacing|compression|up ?cut|down ?cut)$/.test(type)) return false;
+    if (/drill|v-?bit|vee|engrav|thread|chamfer|round ?over|cove|ogee|dovetail|laser|\bpen\b|knife|probe|\bpin\b|\brod\b|countersink|countersunk|keyhole|bowl|tray|crown/i.test(name)) return false;
+    return t.diameter > 0 && Number(toolNo(t)) > 0;
+  }
   function toolLabel(t) { var n = String(t.name || ''); return 'T' + toolNo(t) + ' ' + (n.length > 34 ? n.slice(0, 33) + '\u2026' : n); }
 
   // ----- starting feeds -----
   function limits() { return { maxFeed: state.lim.maxFeed, maxPlunge: state.lim.maxPlunge, maxRpm: state.lim.maxRpm, minRpm: state.lim.minRpm }; }
   function startFor(dia, flutes, fluteLength) {
     var f = FEEDS.startingFeeds(dia, flutes, state.v.material, limits(), state.v.style, fluteLength > 0 ? { fluteMm: fluteLength } : undefined);
-    return { rpm: f.rpm, feed: f.feedMm, plunge: f.plungeMm, depth: f.stepMm, stepoverPct: f.stepoverPct, chip: f.chipMm, raw: f };
+    return { rpm: f.rpm, feed: f.feedMm, plunge: f.plungeMm, depth: f.stepMm, stepoverPct: f.stepoverPct, chip: f.chipMm, raw: f,
+      dia: dia, fluteLength: fluteLength > 0 ? fluteLength : 0 };
   }
   function oneTool() {
     var t = toolByNo(state.v.toolNo);
@@ -1497,8 +1539,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
   // The grid of the open test, from its saved settings or around the start.
   var ROW_KIND = { speeds: 'rpm', depth: 'depth', stepover: 'stepover' };
   function gridOf(test) {
-    if (!state.v.grids[test]) state.v.grids[test] = FeedsTest.defaults(test, state.base, limits());
+    if (!state.v.grids[test]) state.v.grids[test] = wholeFeeds(test, FeedsTest.defaults(test, state.base, limits()));
     return state.v.grids[test];
+  }
+  // On an inch machine the feed columns are whole in/min, From and To too.
+  function wholeFeeds(test, g) {
+    if (state.imperial && test !== 'tools') { g.cFrom = Math.max(1, Math.round(g.cFrom / MM)) * MM; g.cTo = Math.max(1, Math.round(g.cTo / MM)) * MM; }
+    return g;
   }
   function heldOf() {
     var b = state.base, h = state.v.held;
@@ -1582,12 +1629,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
   function matName() { var m = FEEDS.MATERIALS[state.v.material]; return m ? m.name : state.v.material; }
   function fillToolsList() {
     var box = $('ft-tools'), cutters = state.tools.filter(isCutter);
-    if (!cutters.length) { box.innerHTML = '<p class="ft-hint">No tools in ncSender’s Tool Library: add the bits to compare there first.</p>'; $('ft-tools-count').textContent = ''; return; }
+    if (!cutters.length) { box.innerHTML = '<p class="ft-hint">No end mills in ncSender’s Tool Library: add the bits to compare there first.</p>'; $('ft-tools-count').textContent = ''; return; }
     box.innerHTML = cutters.map(function (t) {
       var n = String(toolNo(t)), on = state.v.toolsList.indexOf(n) >= 0;
-      var no = toolNo(t) == null || toolNo(t) === '';
       return '<label class="ft-check" title="' + esc(t.name) + '"><span>' + esc(toolLabel(t)) + ' · ' + lenText(t.diameter) + ' ' + uLen() + ' · ' + flutesOf(t) + ' fl</span>'
-        + '<input type="checkbox" data-tool="' + esc(n) + '"' + (on ? ' checked' : '') + (no ? ' disabled' : '') + '></label>';
+        + '<input type="checkbox" data-tool="' + esc(n) + '"' + (on ? ' checked' : '') + '></label>';
     }).join('');
     $('ft-tools-count').textContent = state.v.toolsList.length + ' picked';
   }
@@ -1654,7 +1700,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
       colText: function (val) { return test === 'tools' ? val + '%' : String(feedOut(val)); },
       clearance: v.clearance, rampAngle: mat.ramp, safeZCommand: state.safeZCommand, safeZMm: state.safeZ,
       spindleDelay: v.spindleDelay, toolChange: state.atc, imperial: state.imperial, labelDepth: v.labelDepth,
-      rapid: state.rapid, lim: limits(), material: matName(), style: v.style
+      rapid: state.rapid, lim: limits(), material: matName(), style: v.style,
+      lenText: function (mm) { return lenText(mm) + ' ' + uLen(); }, feedText: function (mm) { return feedText(mm) + ' ' + uFeed(); }
     };
   }
 
@@ -1686,7 +1733,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
     out.push('<path d="M0 ' + H + 'h' + o + 'M0 ' + H + 'v' + (-o) + '" stroke="var(--ft-bad)" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/>');
     out.push('<circle cx="0" cy="' + H + '" r="' + (o / 6) + '" fill="var(--ft-bad)"/>');
     svg.innerHTML = out.join('');
-    $('ft-size').textContent = lenText(W) + ' x ' + lenText(H) + ' ' + uLen() + ', X0 Y0 front left';
+    $('ft-size').textContent = sizeText(L.size) + ', X0 Y0 front left';
   }
   function cellText(c) {
     var s = c.name + ': ' + Math.round(c.rpm) + ' RPM, ' + feedText(c.feed) + ' ' + uFeed() + ', chip ' + chipText(c.chip);
@@ -1695,6 +1742,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
     if (state.v.test === 'tools') s = 'T' + c.tool.number + ' ' + s;
     return s;
   }
+  function sizeText(sz) { return state.imperial ? (sz[0] / MM).toFixed(2) + ' x ' + (sz[1] / MM).toFixed(2) + ' in' : Math.ceil(sz[0]) + ' x ' + Math.ceil(sz[1]) + ' mm'; }
   function chipText(mm) { return state.imperial ? (mm / MM).toFixed(4) + ' in' : mm.toFixed(3) + ' mm'; }
   function fillPicked() {
     var L = state.last && state.last.layout, c = L && state.picked != null ? L.cells[state.picked] : null;
@@ -1729,13 +1777,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
     if (bad) { note.className = 'ft-note ft-bad'; note.textContent = 'Check ' + labelOf(bad) + '.'; $('ft-generate').disabled = true; return; }
     var r = FeedsTest.program(params());
     state.last = r;
-    if (state.picked != null && (!r.layout.cells[state.picked])) state.picked = null;
+    // The picked cell stays picked only while the grid still has a cell with
+    // its settings (an index would point at another cell after an edit).
+    if (state.picked != null) {
+      var key = state.pickedKey, found = null;
+      r.layout.cells.forEach(function (c, i) { if (found == null && cellKey(c) === key) found = i; });
+      state.picked = found;
+    }
     draw(); fillPicked();
     if (r.problem) { note.className = 'ft-note ft-bad'; note.textContent = r.problem + '.'; $('ft-generate').disabled = true; return; }
+    var tr = state.travel, sz = r.layout.size;
+    if (tr && (sz[0] > tr[0] || sz[1] > tr[1])) {
+      note.className = 'ft-note ft-bad'; note.textContent = 'The test (' + sizeText(sz) + ') is bigger than the machine\u2019s travel (' + sizeText(tr) + '): fewer cells, or a shorter Slot Length.';
+      $('ft-generate').disabled = true; return;
+    }
     $('ft-generate').disabled = false;
     var n = r.layout.cells.length, min = Math.max(1, Math.round(r.minutes));
-    var text = n + ' cells, about ' + min + ' min. Clamp a scrap at least ' + lenText(r.layout.size[0]) + ' x ' + lenText(r.layout.size[1]) + ' ' + uLen() + ' and set X0 Y0 at its front left, Z0 on top.';
+    var text = n + ' cells, about ' + min + ' min. Clamp a scrap at least ' + sizeText(r.layout.size) + ' and set X0 Y0 at its front left, Z0 on top.';
     if (state.v.test === 'tools' && !state.atc) text += ' ncSender pauses at each tool change.';
+    if (state.v.test !== 'tools' && state.atc && !(oneTool().number > 0)) text += ' No Tool Library bit picked: it cuts with the bit in the spindle.';
     if (r.warnings.length) { note.className = 'ft-note ft-warn'; note.textContent = r.warnings[0] + (r.warnings.length > 1 ? ' (+' + (r.warnings.length - 1) + ' more). ' : '. ') + text; }
     else { note.className = 'ft-note'; note.textContent = text; }
   }
@@ -1750,7 +1810,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
   }
 
   // ----- actions -----
-  function pickCell(i) { state.picked = i; draw(); fillPicked(); }
+  function cellKey(c) { return [Math.round(c.rpm), Math.round(c.feed), +c.depth.toFixed(4), c.stepoverPct, c.tool && c.tool.number, c.dia].join('|'); }
+  function pickCell(i) { state.picked = i; state.pickedKey = cellKey(state.last.layout.cells[i]); draw(); fillPicked(); }
   function refine() {
     var L = state.last && state.last.layout, c = L && L.cells[state.picked];
     if (!c) return;
@@ -1762,10 +1823,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
       state.v.held.depth = c.depth;
       var gs = gridOf('speeds');
       var nn = FeedsTest.refine('speeds', { rFrom: c.rpm * 0.85, rTo: c.rpm * 1.15, rows: 3, cFrom: gs.cFrom, cTo: gs.cTo, cols: g.cols }, { row: c.rpm, col: c.feed }, limits());
-      state.v.grids.speeds = nn;
+      state.v.grids.speeds = wholeFeeds('speeds', nn);
     } else {
       var row = test === 'speeds' ? c.rpm : test === 'depth' ? c.depth : c.stepoverPct;
-      state.v.grids[test] = FeedsTest.refine(test, g, { row: row, col: c.feed }, limits());
+      state.v.grids[test] = wholeFeeds(test, FeedsTest.refine(test, g, { row: row, col: c.feed }, limits()));
       // The rest held at the picked cell's
       if (test !== 'speeds') state.v.held.rpm = c.rpm;
       if (test !== 'depth') state.v.held.depth = c.depth;
@@ -1836,6 +1897,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
         if (n('112') > 0) state.lim.maxPlunge = n('112');
         if (n('30') > 0) state.lim.maxRpm = n('30');
         if (n('31') > 0) state.lim.minRpm = n('31');
+        if (n('130') > 0 && n('131') > 0) state.travel = [n('130'), n('131')];
       }).catch(function () {}),
       readJson('/api/tools').then(function (t) {
         var list = Array.isArray(t) ? t : (t && t.tools) || [];
@@ -1864,7 +1926,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
   function fillMenus() {
     var cutters = state.tools.filter(isCutter);
     $('ft-tool').innerHTML = '<option value="">' + (cutters.length ? 'None: type the bit' : 'No tools in the Tool Library') + '</option>'
-      + cutters.filter(function (t) { return toolNo(t) != null && toolNo(t) !== ''; }).map(function (t) {
+      + cutters.map(function (t) {
         return '<option value="' + esc(String(toolNo(t))) + '">' + esc(toolLabel(t)) + '</option>';
       }).join('');
     $('ft-material').innerHTML = Object.keys(FEEDS.MATERIALS).map(function (k) {
