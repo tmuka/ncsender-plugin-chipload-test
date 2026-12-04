@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1: Micro bits keep their chip
 
 - `ncsender-feeds` 0.2.0: a small bit keeps its material's chip. The spindle speeds up toward its max instead of
   the feed being raised to 150 mm/min (a 0.5 mm 1-flute bit in aluminum now starts at 24000 RPM and 54 mm/min,
