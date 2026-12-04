@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1: Steps and a tap guide on the preview
 
 - Numbered steps over the preview (Set up, Generate & cut, Tap the best cut, Refine or save) with the current one
   lit and a line saying what to do. Once the grid is generated, reopening shows step 3 with an animated hand tapping
