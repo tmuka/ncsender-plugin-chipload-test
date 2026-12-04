@@ -1,4 +1,4 @@
-# Feeds & Speeds Test
+# Chipload Test
 
 An [ncSender](https://github.com/siganberg/ncSender) plugin that finds the feeds and speeds for an **end mill** in your
 material. It cuts a grid of test cells in a scrap of the material, each cell at its own setting, around the starting

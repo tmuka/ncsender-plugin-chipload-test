@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0: Now Chipload Test
+
+- Renamed from Feeds & Speeds Test, so it isn't taken for a laser test: the plugin is now **Chipload Test**, id
+  `com.tmuka.chipload-test` (was `com.tmuka.feeds-test`; uninstall that one). Saved programs go to File Manager's
+  `ChiploadTest` folder.
+- A new icon: an end mill cutting into a board, beside a test grid.
+
 ## 0.1.1: Micro bits keep their chip
 
 - `ncsender-feeds` 0.2.0: a small bit keeps its material's chip. The spindle speeds up toward its max instead of

@@ -104,7 +104,7 @@
 
 <div class="ft-wrapper" id="ft-root">
   <div class="ft-header">
-    <h2>Feeds &amp; Speeds Test</h2>
+    <h2>Chipload Test</h2>
     <span class="ft-sub" id="ft-sub">Test cuts in a scrap of your material, to find the feeds and speeds for a bit.</span>
     <span class="ft-unit" id="ft-unit">MM</span>
     <button type="button" class="ft-close" id="ft-close" aria-label="Close" title="Close">
@@ -935,7 +935,7 @@ function textStrokes(text, x, y, h) {
 if (typeof module !== 'undefined' && module.exports) module.exports = { STROKE_FONT: STROKE_FONT, textWidth: textWidth, textStrokes: textStrokes };
 /* END lib/stroke-font.cjs */
 /* BEGIN lib/feeds-test.cjs */
-// Feeds & Speeds Test: a grid of test cuts in a scrap of the material, each
+// Chipload Test: a grid of test cuts in a scrap of the material, each
 // cell at its own setting, so the best one can be picked by its chips, its
 // sound and its finish. Like ncLaser's material test (power across, speed
 // up), for an end mill in a spindle: the columns are feed rates, the rows
@@ -1317,7 +1317,7 @@ var FeedsTest = (function () {
 
     // ----- header -----
     var T = TESTS[p.test];
-    emit(note('Feeds and Speeds Test: ' + T.name + ', ' + (p.material || 'material') + (p.style && p.style !== 'average' ? ', ' + p.style : '')));
+    emit(note('Chipload Test: ' + T.name + ', ' + (p.material || 'material') + (p.style && p.style !== 'average' ? ', ' + p.style : '')));
     if (p.test === 'tools') {
       p.tools.forEach(function (t, i) {
         emit(note('Row ' + LETTERS.charAt(i) + ': T' + (t.number || '?') + ', ' + num(t.dia) + ' mm, ' + t.flutes + (t.flutes === 1 ? ' flute' : ' flutes') + (t.name ? ', ' + t.name : '')));
@@ -1463,7 +1463,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
 (function () {
   var FALLBACK_PORT = __SERVER_PORT__;
   var BASE_URL = window.ncSender && typeof window.ncSender.getApiBaseUrl === 'function' ? window.ncSender.getApiBaseUrl(FALLBACK_PORT) : '';
-  var PLUGIN = 'com.tmuka.feeds-test';
+  var PLUGIN = 'com.tmuka.chipload-test';
   var ROOT = document.getElementById('ft-root');
   var $ = function (id) { return document.getElementById(id); };
   var U = window.NcUnitInput, FEEDS = window.NcFeeds;
@@ -1867,12 +1867,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
     update();
     if (btn.disabled || !state.last || !state.last.gcode) return;
     var v = state.v, t = oneTool();
-    var name = 'FeedsTest-' + v.test + '-' + v.material + '-' + (v.test === 'tools' ? toolsForTest().map(function (x) { return 'T' + x.number; }).join('') : (t.number > 0 ? 'T' + t.number : lenText(v.dia) + uLen())) + '.nc';
+    var name = 'ChiploadTest-' + v.test + '-' + v.material + '-' + (v.test === 'tools' ? toolsForTest().map(function (x) { return 'T' + x.number; }).join('') : (t.number > 0 ? 'T' + t.number : lenText(v.dia) + uLen())) + '.nc';
     name = name.replace(/[^A-Za-z0-9._-]/g, '');
     btn.disabled = true; btn.textContent = 'Loading…';
     try {
       if (v.saveFiles) {
-        var sv = await fetch(BASE_URL + '/api/gcode-files/file/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: 'FeedsTest/' + name, content: state.last.gcode }) });
+        var sv = await fetch(BASE_URL + '/api/gcode-files/file/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: 'ChiploadTest/' + name, content: state.last.gcode }) });
         if (!sv.ok) throw new Error('saving to File Manager failed (' + sv.status + ')');
       }
       var r = await fetch(BASE_URL + '/api/gcode-files/load-temp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: name, content: state.last.gcode }) });
@@ -1880,7 +1880,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
       persist();
       setTimeout(function () { window.postMessage({ type: 'close-plugin-dialog' }, '*'); }, 100);
     } catch (err) {
-      alert('Feeds & Speeds Test: loading the program failed: ' + err.message);
+      alert('Chipload Test: loading the program failed: ' + err.message);
     } finally { btn.disabled = false; btn.textContent = 'Generate'; }
   }
 

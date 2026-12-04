@@ -1,1 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#2f8f6f"/><g fill="#fff"><rect x="88" y="118" width="148" height="40" rx="20" opacity=".45"/><rect x="276" y="118" width="148" height="40" rx="20" opacity=".7"/><rect x="88" y="236" width="148" height="40" rx="20" opacity=".7"/><rect x="276" y="236" width="148" height="40" rx="20"/><rect x="88" y="354" width="148" height="40" rx="20" opacity=".7"/><rect x="276" y="354" width="148" height="40" rx="20" opacity=".45"/></g><rect x="254" y="214" width="192" height="84" rx="42" fill="none" stroke="#ffd166" stroke-width="12"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="steel" x1="0" x2="1"><stop offset="0" stop-color="#8f9aa3"/><stop offset=".35" stop-color="#f4f7f9"/><stop offset=".6" stop-color="#d3dadf"/><stop offset="1" stop-color="#7d8890"/></linearGradient>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c48a"/><stop offset="1" stop-color="#c98f4e"/></linearGradient>
+<clipPath id="flute"><path d="M300 236h84v128l-10 14h-64l-10-14z"/></clipPath>
+</defs>
+<rect width="512" height="512" rx="96" fill="#2f8f6f"/>
+<g fill="#fff">
+<rect x="52" y="64" width="80" height="26" rx="13" opacity=".5"/><rect x="152" y="64" width="80" height="26" rx="13" opacity=".75"/>
+<rect x="52" y="126" width="80" height="26" rx="13" opacity=".75"/><rect x="152" y="126" width="80" height="26" rx="13"/>
+<rect x="52" y="188" width="80" height="26" rx="13" opacity=".75"/><rect x="152" y="188" width="80" height="26" rx="13" opacity=".5"/>
+</g>
+<rect x="138" y="112" width="108" height="54" rx="27" fill="none" stroke="#ffd166" stroke-width="9"/>
+<rect x="306" y="28" width="72" height="196" rx="6" fill="url(#steel)"/>
+<rect x="300" y="216" width="84" height="24" rx="4" fill="#5c6770"/>
+<g clip-path="url(#flute)">
+<rect x="300" y="236" width="84" height="150" fill="url(#steel)"/>
+<g fill="#3d464d"><path d="M290 250l110-40v22l-110 40z"/><path d="M290 296l110-40v22l-110 40z"/><path d="M290 342l110-40v22l-110 40z"/><path d="M290 388l110-40v22l-110 40z"/></g>
+</g>
+<rect x="24" y="352" width="464" height="136" rx="10" fill="url(#wood)"/>
+<rect x="296" y="352" width="92" height="22" fill="#7a4f24"/>
+<g fill="none" stroke="#b07a3e" stroke-width="5" stroke-linecap="round" opacity=".7"><path d="M44 404c80-12 150 10 230-2s160 8 196-4"/><path d="M44 446c90 10 170-12 250 0s130-8 176 4"/></g>
+<g fill="#f0c48a" stroke="#7a4f24" stroke-width="4"><path d="M402 330c18-14 34-8 30 8s-24 14-20 0"/><path d="M262 322c-16-16-36-6-28 10s26 8 18-4"/><path d="M420 290c12-8 24-2 20 8"/></g>
+</svg>
