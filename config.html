@@ -77,6 +77,19 @@
   .ft-cell.sel { stroke: var(--color-text-primary); stroke-width: 3; }
   .ft-cell-text { fill: #111; font-family: inherit; font-weight: 700; pointer-events: none; }
   .ft-label { fill: none; stroke: var(--color-text-secondary); stroke-linecap: round; stroke-linejoin: round; }
+  .ft-steps { display: flex; gap: 6px; list-style: none; margin: 0 0 8px; padding: 0; }
+  .ft-steps li { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--color-text-secondary); padding: 4px 8px 4px 4px; border-radius: 999px; background: var(--color-surface); border: 1px solid var(--color-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ft-steps i { font-style: normal; flex: 0 0 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.75rem; border: 1.5px solid currentColor; box-sizing: border-box; }
+  .ft-steps li.done i { background: var(--ft-good); border-color: var(--ft-good); color: #111; }
+  .ft-steps li.now { color: var(--color-text-primary); font-weight: 600; border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
+  .ft-steps li.now i { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+  .ft-step-text { margin: 0 0 8px; font-size: 0.86rem; line-height: 1.4; color: var(--color-text-primary); }
+  .ft-tap { pointer-events: none; }
+  .ft-tap-hand { animation: ft-tap 2.6s ease-in-out infinite; }
+  .ft-tap-ring { animation: ft-ring 2.6s ease-out infinite; opacity: 0; }
+  @keyframes ft-tap { 0% { transform: translate(10px, 10px); opacity: 0; } 18% { transform: translate(0, 0); opacity: 1; } 28% { transform: translate(0, 0) scale(0.85); } 36%, 75% { transform: translate(0, 0) scale(1); opacity: 1; } 92%, 100% { transform: translate(0, 0); opacity: 0; } }
+  @keyframes ft-ring { 0%, 27% { transform: scale(0.4); opacity: 0; } 30% { transform: scale(0.6); opacity: 0.9; } 62%, 100% { transform: scale(2.6); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .ft-tap-hand { animation: none; } .ft-tap-ring { animation: none; opacity: 0.7; transform: scale(1.4); } }
   .ft-legend { display: flex; gap: 14px; justify-content: center; font-size: 0.75rem; color: var(--color-text-secondary); margin-top: 6px; flex-wrap: wrap; }
   .ft-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
   .ft-picked { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -210,6 +223,10 @@
     <div class="ft-right">
       <div class="ft-card">
         <h3>Preview <span class="ft-hint" id="ft-size"></span></h3>
+        <ol class="ft-steps" id="ft-steps" aria-label="Steps">
+          <li data-s="1"><i>1</i>Set up</li><li data-s="2"><i>2</i>Generate &amp; cut</li><li data-s="3"><i>3</i>Tap the best cut</li><li data-s="4"><i>4</i>Refine or save</li>
+        </ol>
+        <p class="ft-step-text" id="ft-step-text" aria-live="polite"></p>
         <div class="ft-view"><svg id="ft-svg" viewBox="0 0 100 60" role="img" aria-label="The test grid on the stock, seen from above"></svg></div>
         <div class="ft-legend">
           <span><i style="background:var(--ft-thin)"></i>Thin chip: may rub</span>
@@ -217,7 +234,6 @@
           <span><i style="background:var(--ft-heavy)"></i>Heavy</span>
           <span><i style="background:var(--ft-bad)"></i>Very heavy</span>
         </div>
-        <p class="ft-hint">Tap the cell that cut best (clean chips, no burning, a steady sound, a good wall and floor).</p>
       </div>
 
       <div class="ft-card" id="ft-picked-card">
@@ -241,7 +257,7 @@
 
   <div class="ft-footer">
     <p class="ft-note" id="ft-run-note"></p>
-    <label class="ft-check" title="Also keep the program in File Manager > FeedsTest"><input type="checkbox" id="ft-savefiles">Save to File Manager</label>
+    <label class="ft-check" title="Also keep the program in File Manager > ChiploadTest"><input type="checkbox" id="ft-savefiles">Save to File Manager</label>
     <button type="button" class="ft-btn" id="ft-generate">Generate</button>
   </div>
 </div>
@@ -1472,7 +1488,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
   var DEFAULTS = {
     test: 'speeds', toolNo: '', dia: 6.35, flutes: 2, material: 'mdf', style: 'average',
     grids: {}, held: {}, toolsList: [], slotLength: 40, pocketSize: 25, gap: 6, clearance: 5,
-    labels: 'letters', labelH: null, labelDepth: 0.3, spindleDelay: 4, saveFiles: false
+    labels: 'letters', labelH: null, labelDepth: 0.3, spindleDelay: 4, saveFiles: false, cutSig: ''
   };
   var state = {
     v: JSON.parse(JSON.stringify(DEFAULTS)), results: [], imperial: false, atc: false, toolById: false,
@@ -1778,7 +1794,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
   }
 
   // ----- update -----
-  function update() {
+  function update() { updateGrid(); fillSteps(); }
+  function updateGrid() {
     var bad = readForm();
     fillStart();
     var note = $('ft-run-note');
@@ -1817,14 +1834,63 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
   var saveTimer = null;
   function persist() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () {
-      fetch(BASE_URL + '/api/plugins/' + PLUGIN + '/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: state.v, results: state.results }) }).catch(function () {});
-    }, 300);
+    saveTimer = setTimeout(saveNow, 300);
+  }
+  // Generate closes the dialog: save before it goes.
+  function saveNow() {
+    clearTimeout(saveTimer);
+    return fetch(BASE_URL + '/api/plugins/' + PLUGIN + '/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: state.v, results: state.results }) }).catch(function () {});
   }
 
   // ----- actions -----
   function cellKey(c) { return [Math.round(c.rpm), Math.round(c.feed), +c.depth.toFixed(4), c.stepoverPct, c.tool && c.tool.number, c.dia].join('|'); }
-  function pickCell(i) { state.picked = i; state.pickedKey = cellKey(state.last.layout.cells[i]); draw(); fillPicked(); }
+  function pickCell(i) { state.picked = i; state.pickedKey = cellKey(state.last.layout.cells[i]); draw(); fillPicked(); fillSteps(); }
+
+  // ----- the steps -----
+  // Generate closes the dialog; the operator cuts, then opens it again. The
+  // program's fingerprint (cutSig) says this grid is the one generated, so
+  // the steps move on to "tap the best cut", with a hand showing how.
+  function sig(text) { var h = 5381; for (var i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0; return String(h >>> 0) + ':' + text.length; }
+  function stage() {
+    var r = state.last;
+    if (!r || !r.gcode || $('ft-generate').disabled) return 1;
+    if (state.picked != null) return 4;
+    return state.v.cutSig && sig(r.gcode) === state.v.cutSig ? 3 : 2;
+  }
+  function fillSteps() {
+    var s = stage(), c = state.picked != null && state.last ? state.last.layout.cells[state.picked] : null;
+    Array.prototype.forEach.call($('ft-steps').children, function (li) {
+      var n = +li.dataset.s;
+      li.className = n === s ? 'now' : n < s ? 'done' : '';
+      li.querySelector('i').textContent = n < s ? '\u2713' : String(n);
+      if (n === s) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+    $('ft-step-text').textContent = [
+      'Choose the test, the bit and the material, and fix what the note at the bottom says.',
+      'Generate loads the program and closes this window. Clamp a scrap and set zero as the note at the bottom says, run it, then open Chipload Test again.',
+      'Look at the cuts (clean chips, no burning, a steady sound, a good wall and floor), then tap that cell in the preview below.',
+      'Refine cuts a finer grid around ' + (c ? c.name : 'it') + ' for the next round. Or add a note and Save Result to keep it.'
+    ][s - 1];
+    var old = $('ft-svg').querySelector('.ft-tap');
+    if (old) old.parentNode.removeChild(old);
+    if (s === 3) showTap();
+  }
+  // A hand taps the cell nearest the middle of the grid, again and again.
+  function showTap() {
+    var L = state.last.layout, H = L.size[1], cells = L.cells;
+    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    cells.forEach(function (c) { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x + c.w); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y + c.h); });
+    var mx = (x0 + x1) / 2, my = (y0 + y1) / 2, best = null, bd = Infinity;
+    cells.forEach(function (c) { var d = Math.pow(c.x + c.w / 2 - mx, 2) + Math.pow(c.y + c.h / 2 - my, 2); if (d < bd) { bd = d; best = c; } });
+    if (!best) return;
+    var k = Math.max(best.h * 2, Math.min(L.size[0], H) * 0.3) / 24;
+    var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'ft-tap');
+    g.setAttribute('transform', 'translate(' + (best.x + best.w / 2).toFixed(2) + ' ' + (H - best.y - best.h / 2).toFixed(2) + ') scale(' + k.toFixed(4) + ')');
+    g.innerHTML = '<circle class="ft-tap-ring" r="5" fill="none" stroke="var(--color-text-primary)" stroke-width="3" vector-effect="non-scaling-stroke"/>' +
+      '<g class="ft-tap-hand"><path d="M-2.5 2.5a2.5 2.5 0 0 1 5 0v6.3l6.6 1.5c1.6.4 2.6 2 2.3 3.6l-1.2 6.2c-.3 1.5-1.6 2.6-3.1 2.6h-7.3c-1 0-1.9-.5-2.5-1.3l-5.4-7.2c-.7-.9-.5-2.2.4-2.9.8-.6 1.9-.5 2.6.2l2.6 2.6z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>';
+    $('ft-svg').appendChild(g);
+  }
   function refine() {
     var L = state.last && state.last.layout, c = L && L.cells[state.picked];
     if (!c) return;
@@ -1877,7 +1943,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
       }
       var r = await fetch(BASE_URL + '/api/gcode-files/load-temp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: name, content: state.last.gcode }) });
       if (!r.ok) throw new Error('ncSender answered ' + r.status);
-      persist();
+      v.cutSig = sig(state.last.gcode);
+      await saveNow();
       setTimeout(function () { window.postMessage({ type: 'close-plugin-dialog' }, '*'); }, 100);
     } catch (err) {
       alert('Chipload Test: loading the program failed: ' + err.message);

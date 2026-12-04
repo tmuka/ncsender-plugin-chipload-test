@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Numbered steps over the preview (Set up, Generate & cut, Tap the best cut, Refine or save) with the current one
+  lit and a line saying what to do. Once the grid is generated, reopening shows step 3 with an animated hand tapping
+  a cell, until one is picked. Changing the grid goes back to step 2.
+- Generate saves the settings before the dialog closes (a change made just before could be lost).
+
 ## 0.2.0: Now Chipload Test
 
 - Renamed from Feeds & Speeds Test, so it isn't taken for a laser test: the plugin is now **Chipload Test**, id
