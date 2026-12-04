@@ -6,7 +6,7 @@
   "configUi": "config.html",
   "icon": "icon.png",
   "author": "tmuka",
-  "repository": "https://github.com/tmuka/ncsender-plugin-feeds-test",
+  "repository": "https://github.com/tmuka/ncsender-plugin-chipload-test",
   "description": "Finds the feeds and speeds for an end mill in your material: cuts a labelled grid of test slots or pockets around the starting feeds, varying the spindle RPM, depth of cut, stepover or the tool against the feed rate. Pick the best cell, refine around it, and save the result.",
   "category": "gcode-generator",
   "platforms": {

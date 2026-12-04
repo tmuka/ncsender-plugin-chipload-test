@@ -51,7 +51,7 @@ The starting numbers are a start, not a promise: this plugin is how you check th
 
 ## Install
 
-ncSender › Settings › Plugins, or the zip from the [releases](https://github.com/tmuka/ncsender-plugin-feeds-test/releases).
+ncSender › Settings › Plugins, or the zip from the [releases](https://github.com/tmuka/ncsender-plugin-chipload-test/releases).
 
 ## Develop
 

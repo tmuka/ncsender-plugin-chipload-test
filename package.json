@@ -1,5 +1,5 @@
 {
-  "name": "ncsender-plugin-feeds-test",
+  "name": "ncsender-plugin-chipload-test",
   "version": "0.2.0",
   "license": "GPL-3.0-only",
   "description": "ncSender plugin: test grids that find the feeds, speeds, depths and stepovers for an end mill in a material",
