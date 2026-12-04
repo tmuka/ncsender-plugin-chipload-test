@@ -1,0 +1,1973 @@
+<style>
+  .plugin-dialog-header { display: none !important; }
+  .plugin-dialog-content { padding: 0 !important; }
+  .plugin-dialog-container:has(.ft-wrapper) { max-height: none !important; max-width: none !important; }
+  .ft-wrapper {
+    width: calc(100vw - 48px) !important; height: calc(100vh - 48px) !important;
+    display: flex; flex-direction: column; background: var(--color-surface); border-radius: var(--radius-medium);
+    overflow: hidden; color: var(--color-text-primary); font-family: inherit; position: relative;
+    --ft-edge: color-mix(in srgb, var(--color-text-secondary) 35%, transparent);
+    --ft-warm: #e0a84a; --ft-thin: #5b9bd5; --ft-good: #3fb27f; --ft-heavy: #e0a84a; --ft-bad: #e5484d;
+    --ft-stock: color-mix(in srgb, #c9a46b 22%, var(--color-surface));
+  }
+  .ft-wrapper * { box-sizing: border-box; }
+  .ft-wrapper p { margin: 0 !important; line-height: 1.45; }
+  .ft-wrapper [hidden] { display: none !important; }
+  .ft-header { padding: 12px 20px 8px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ft-header h2 { font-size: 1.1rem; font-weight: 700; margin: 0; white-space: nowrap; }
+  .ft-sub { color: var(--color-text-secondary); font-size: 0.85rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ft-unit { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; color: var(--color-accent); border: 1px solid color-mix(in srgb, var(--color-accent) 60%, transparent); border-radius: 999px; padding: 2px 10px; }
+  .ft-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 20px 16px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-content: start; }
+  @media (min-width: 900px) and (orientation: landscape) {
+    .ft-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; }
+    .ft-right { position: sticky; top: 0; }
+  }
+  @media (min-width: 1600px) and (orientation: landscape) {
+    .ft-body { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+    .ft-left { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  }
+  .ft-left, .ft-right, .ft-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .ft-card { background: var(--color-surface-muted, color-mix(in srgb, var(--color-text-primary) 4%, var(--color-surface))); border: 1px solid var(--color-border); border-radius: 10px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .ft-card h3 { margin: 0; font-size: 0.95rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .ft-card h3 .ft-hint { font-weight: 400; margin-left: auto; }
+  .ft-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .ft-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ft-row-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ft-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .ft-field > label { font-size: 0.78rem; color: var(--color-text-secondary); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ft-input, .ft-select { width: 100%; height: 36px; padding: 0 10px; border-radius: var(--radius-small); border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-primary); font: inherit; font-size: 0.9rem; }
+  select.ft-select:not([multiple]):not([size]) { padding-right: 32px !important; }
+  .ft-input { text-align: right; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+  .ft-input.ft-text { text-align: left; font-family: inherit; }
+  .ft-input:focus, .ft-select:focus { outline: none; border-color: var(--color-accent); }
+  .ft-input.ft-error { border-color: #d32f2f; }
+  .nc-step:has(.ft-error) { border-color: #d32f2f; }
+  .nc-step > .ft-input { flex: 1 1 0; min-width: 0; height: 100%; border: 0 !important; border-radius: 0; background: transparent; padding: 0 4px; text-align: center; }
+  .ft-seg { display: flex; border: 1px solid var(--ft-edge); border-radius: var(--radius-small); overflow: hidden; min-height: 36px; background: var(--color-surface); }
+  .ft-seg button { flex: 1; border: none !important; border-radius: 0 !important; margin: 0 !important; padding: 0 8px !important; background: transparent !important; color: var(--color-text-secondary) !important; font: inherit !important; font-size: 0.85rem !important; cursor: pointer; min-height: 36px; white-space: nowrap; }
+  .ft-seg button + button { border-left: 1px solid var(--ft-edge) !important; }
+  .ft-seg button.on { background: var(--color-accent) !important; color: #fff !important; font-weight: 600 !important; }
+  .ft-seg.ft-big button { min-height: 44px; font-size: 0.95rem !important; }
+  .ft-check { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; cursor: pointer; }
+  /* Switches as in ncSender's visualizer: 50 x 28, the checkbox drawn as one. */
+  .ft-check input[type="checkbox"] {
+    -webkit-appearance: none; appearance: none; position: relative; flex-shrink: 0; margin: 0; cursor: pointer;
+    width: 50px; height: 28px; border-radius: 28px; transition: background-color 0.3s;
+    background-color: color-mix(in srgb, #ccc var(--overlay-alpha, 100%), transparent);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+  }
+  .ft-check input[type="checkbox"]::before { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: white; transition: transform 0.3s; }
+  .ft-check input[type="checkbox"]:checked { background-color: var(--color-accent-overlay, var(--color-accent)); }
+  .ft-check input[type="checkbox"]:checked::before { transform: translateX(22px); }
+  .ft-check input[type="checkbox"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .ft-hint { font-size: 0.8rem; color: var(--color-text-secondary); }
+  .ft-hint.ft-warn { color: var(--ft-warm); }
+  .ft-hint.ft-bad { color: #e57373; }
+  .ft-start { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .ft-stat { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+  .ft-stat b { display: block; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ft-stat span { font-size: 0.7rem; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+  .ft-tools { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+  .ft-tools .ft-check { justify-content: space-between; padding: 4px 2px; }
+  .ft-tools .ft-check span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ft-view { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 10px; padding: 8px; position: relative; }
+  .ft-view svg { width: 100%; height: auto; display: block; max-height: 52vh; touch-action: manipulation; }
+  @media (orientation: portrait) { .ft-view svg { max-height: 34vh; } }
+  .ft-cell { cursor: pointer; stroke: var(--ft-edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .ft-cell.sel { stroke: var(--color-text-primary); stroke-width: 3; }
+  .ft-cell-text { fill: #111; font-family: inherit; font-weight: 700; pointer-events: none; }
+  .ft-label { fill: none; stroke: var(--color-text-secondary); stroke-linecap: round; stroke-linejoin: round; }
+  .ft-legend { display: flex; gap: 14px; justify-content: center; font-size: 0.75rem; color: var(--color-text-secondary); margin-top: 6px; flex-wrap: wrap; }
+  .ft-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+  .ft-picked { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .ft-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ft-btns > * { flex: 1 1 auto; }
+  .ft-results { display: flex; flex-direction: column; gap: 6px; }
+  .ft-result { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; padding: 6px 8px; font-size: 0.82rem; }
+  .ft-result b { font-weight: 600; }
+  .ft-result .ft-mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; color: var(--color-text-secondary); }
+  .ft-footer { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-top: 1px solid var(--color-border); flex-wrap: wrap; }
+  .ft-note { flex: 1; min-width: 200px; font-size: 0.85rem; color: var(--color-text-secondary); }
+  .ft-note.ft-bad { color: #e57373; }
+  .ft-note.ft-warn { color: var(--ft-warm); }
+  .ft-btn { height: 40px; padding: 0 22px !important; margin: 0 !important; border-radius: var(--radius-small) !important; border: none !important; background: var(--color-accent) !important; color: #fff !important; font: inherit !important; font-weight: 600 !important; cursor: pointer; white-space: nowrap; }
+  .ft-btn:disabled { opacity: 0.5; cursor: default; }
+  .ft-btn-quiet { background: var(--color-surface) !important; color: var(--color-text-primary) !important; border: 1px solid var(--ft-edge) !important; }
+  .ft-btn-small { height: 36px !important; padding: 0 14px !important; }
+  .ft-close { width: 36px; height: 36px; padding: 0 !important; margin: 0 !important; display: inline-flex; align-items: center; justify-content: center; border-radius: 50% !important; border: 1px solid var(--ft-edge) !important; background: var(--color-surface) !important; color: var(--color-text-primary) !important; cursor: pointer; }
+  @media (orientation: portrait) {
+    .ft-body { grid-template-columns: minmax(0, 1fr); }
+    .ft-left { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  }
+  @media (max-width: 700px) { .ft-left { grid-template-columns: minmax(0, 1fr) !important; } .ft-start, .ft-picked { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+
+<div class="ft-wrapper" id="ft-root">
+  <div class="ft-header">
+    <h2>Feeds &amp; Speeds Test</h2>
+    <span class="ft-sub" id="ft-sub">Test cuts in a scrap of your material, to find the feeds and speeds for a bit.</span>
+    <span class="ft-unit" id="ft-unit">MM</span>
+    <button type="button" class="ft-close" id="ft-close" aria-label="Close" title="Close">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+  <div class="ft-body">
+    <div class="ft-left">
+      <div class="ft-col">
+        <div class="ft-card">
+          <h3>Test</h3>
+          <div class="ft-seg ft-big" id="ft-test" role="group" aria-label="Test">
+            <button type="button" data-v="speeds">Speeds</button>
+            <button type="button" data-v="depth">Depth</button>
+            <button type="button" data-v="stepover">Stepover</button>
+            <button type="button" data-v="tools">Tools</button>
+          </div>
+          <p class="ft-hint" id="ft-test-about"></p>
+        </div>
+
+        <div class="ft-card" id="ft-tool-card">
+          <h3>Tool</h3>
+          <div class="ft-field">
+            <label for="ft-tool">Tool Library</label>
+            <select class="ft-select" id="ft-tool"></select>
+          </div>
+          <div class="ft-row ft-row-2">
+            <div class="ft-field"><label for="ft-dia">Bit Diameter <span class="ft-u" data-u="length"></span></label><input class="ft-input" id="ft-dia" type="text" data-unit="length" inputmode="decimal"></div>
+            <div class="ft-field"><label for="ft-flutes">Flutes</label><input class="ft-input" id="ft-flutes" type="text" data-step="1" data-min="1" data-max="8" data-integer inputmode="numeric"></div>
+          </div>
+        </div>
+
+        <div class="ft-card" id="ft-tools-card" hidden>
+          <h3>Tools to compare <span class="ft-hint" id="ft-tools-count"></span></h3>
+          <div class="ft-tools" id="ft-tools"></div>
+          <p class="ft-hint">One row per tool, each at its own starting feeds for the material. ncSender changes tools at each row.</p>
+        </div>
+
+        <div class="ft-card">
+          <h3>Material</h3>
+          <div class="ft-row ft-row-2">
+            <div class="ft-field"><label for="ft-material">Material</label><select class="ft-select" id="ft-material"></select></div>
+            <div class="ft-field"><label for="ft-style">Starting Feeds</label>
+              <select class="ft-select" id="ft-style">
+                <option value="conservative">Conservative</option>
+                <option value="average">Average</option>
+                <option value="aggressive">Aggressive</option>
+              </select></div>
+          </div>
+          <div class="ft-start" id="ft-start"></div>
+          <p class="ft-hint" id="ft-start-note"></p>
+        </div>
+      </div>
+
+      <div class="ft-col">
+        <div class="ft-card">
+          <h3>Grid <button type="button" class="ft-btn ft-btn-quiet ft-btn-small" id="ft-reset" style="margin-left:auto !important" title="The grid around the starting feeds again">Reset</button></h3>
+          <div id="ft-rows-block">
+            <div class="ft-row">
+              <div class="ft-field"><label for="ft-rFrom"><span id="ft-rname">Spindle RPM</span> From</label><input class="ft-input" id="ft-rFrom" type="text" inputmode="decimal"></div>
+              <div class="ft-field"><label for="ft-rTo">To</label><input class="ft-input" id="ft-rTo" type="text" inputmode="decimal"></div>
+              <div class="ft-field"><label for="ft-rows">Rows</label><input class="ft-input" id="ft-rows" type="text" data-step="1" data-min="1" data-max="12" data-integer inputmode="numeric"></div>
+            </div>
+          </div>
+          <div class="ft-row">
+            <div class="ft-field"><label for="ft-cFrom"><span id="ft-cname">Feed Rate</span> From</label><input class="ft-input" id="ft-cFrom" type="text" inputmode="decimal"></div>
+            <div class="ft-field"><label for="ft-cTo">To</label><input class="ft-input" id="ft-cTo" type="text" inputmode="decimal"></div>
+            <div class="ft-field"><label for="ft-cols">Columns</label><input class="ft-input" id="ft-cols" type="text" data-step="1" data-min="1" data-max="12" data-integer inputmode="numeric"></div>
+          </div>
+          <div class="ft-row" id="ft-held">
+            <div class="ft-field" data-held="rpm"><label for="ft-rpm">Spindle RPM</label><input class="ft-input" id="ft-rpm" type="text" data-step="500" data-min="0" inputmode="numeric"></div>
+            <div class="ft-field" data-held="depth"><label for="ft-depth">Depth of Cut <span class="ft-u" data-u="length"></span></label><input class="ft-input" id="ft-depth" type="text" data-unit="length" inputmode="decimal"></div>
+            <div class="ft-field" data-held="stepover"><label for="ft-stepover">Stepover %</label><input class="ft-input" id="ft-stepover" type="text" data-step="5" data-min="5" data-max="100" inputmode="numeric"></div>
+            <div class="ft-field" data-held="plunge"><label for="ft-plunge">Plunge Rate <span class="ft-u" data-u="feed"></span></label><input class="ft-input" id="ft-plunge" type="text" data-unit="feed" inputmode="decimal"></div>
+          </div>
+        </div>
+
+        <div class="ft-card">
+          <h3>Cells</h3>
+          <div class="ft-row">
+            <div class="ft-field" id="ft-len-field"><label for="ft-len"><span id="ft-len-name">Slot Length</span> <span class="ft-u" data-u="length"></span></label><input class="ft-input" id="ft-len" type="text" data-unit="length" inputmode="decimal"></div>
+            <div class="ft-field"><label for="ft-gap">Gap <span class="ft-u" data-u="length"></span></label><input class="ft-input" id="ft-gap" type="text" data-unit="length" inputmode="decimal"></div>
+            <div class="ft-field"><label for="ft-clear">Clearance <span class="ft-u" data-u="length"></span></label><input class="ft-input" id="ft-clear" type="text" data-unit="length" inputmode="decimal"></div>
+          </div>
+          <div class="ft-field">
+            <label id="ft-labels-l">Engraved Labels</label>
+            <div class="ft-seg" id="ft-labels" role="group" aria-labelledby="ft-labels-l">
+              <button type="button" data-v="off">Off</button>
+              <button type="button" data-v="letters">A1, B2</button>
+              <button type="button" data-v="values">Values</button>
+            </div>
+          </div>
+          <div class="ft-row" id="ft-label-fields">
+            <div class="ft-field"><label for="ft-labelH">Label Height <span class="ft-u" data-u="length"></span></label><input class="ft-input" id="ft-labelH" type="text" data-unit="length" data-blank-ok placeholder="Auto" inputmode="decimal"></div>
+            <div class="ft-field"><label for="ft-labelD">Label Depth <span class="ft-u" data-u="length"></span></label><input class="ft-input" id="ft-labelD" type="text" data-unit="length" inputmode="decimal"></div>
+            <div class="ft-field"><label for="ft-delay">Spindle Delay (s)</label><input class="ft-input" id="ft-delay" type="text" data-step="1" data-min="0" data-max="60" inputmode="decimal"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ft-right">
+      <div class="ft-card">
+        <h3>Preview <span class="ft-hint" id="ft-size"></span></h3>
+        <div class="ft-view"><svg id="ft-svg" viewBox="0 0 100 60" role="img" aria-label="The test grid on the stock, seen from above"></svg></div>
+        <div class="ft-legend">
+          <span><i style="background:var(--ft-thin)"></i>Thin chip: may rub</span>
+          <span><i style="background:var(--ft-good)"></i>Near the material's chip</span>
+          <span><i style="background:var(--ft-heavy)"></i>Heavy</span>
+          <span><i style="background:var(--ft-bad)"></i>Very heavy</span>
+        </div>
+        <p class="ft-hint">Tap the cell that cut best (clean chips, no burning, a steady sound, a good wall and floor).</p>
+      </div>
+
+      <div class="ft-card" id="ft-picked-card">
+        <h3>Picked cell <span class="ft-hint" id="ft-picked-name">none yet</span></h3>
+        <div class="ft-picked" id="ft-picked"></div>
+        <div class="ft-row ft-row-2">
+          <div class="ft-field"><label for="ft-note-in">Note</label><input class="ft-input ft-text" id="ft-note-in" type="text" maxlength="80" placeholder="Clean chips, quiet"></div>
+          <div class="ft-btns" style="align-items:end">
+            <button type="button" class="ft-btn ft-btn-quiet" id="ft-refine" disabled title="A finer grid around this cell, for the next round">Refine</button>
+            <button type="button" class="ft-btn ft-btn-quiet" id="ft-save" disabled title="Keep this setting with the tool and material">Save Result</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ft-card">
+        <h3>Saved results <span class="ft-hint" id="ft-results-count"></span></h3>
+        <div class="ft-results" id="ft-results"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ft-footer">
+    <p class="ft-note" id="ft-run-note"></p>
+    <label class="ft-check" title="Also keep the program in File Manager > FeedsTest"><input type="checkbox" id="ft-savefiles">Save to File Manager</label>
+    <button type="button" class="ft-btn" id="ft-generate">Generate</button>
+  </div>
+</div>
+
+<script>
+/* BEGIN ncsender-unit-input */
+// Generated from src/unit-input.js by build.mjs: edit that, then npm run build.
+var NcUnitInput = (function () {
+/**
+ * Unit-aware number fields for ncSender plugins (from QuickCut).
+ *
+ * Plugins keep lengths in mm and show them in the machine's units (inches
+ * when ncSender's unitsPreference is 'imperial'). An operator can type a
+ * value in either unit and it is converted:
+ *   6.35        -> 6.35 (no unit: already in the machine's units)
+ *   math too: 8mm*2  4+6  1in+4mm  (1/4"+2mm)/2
+ *   .25in  .25"  1/4"  1-1/2"  1 1/2 in  6.35mm  0.635cm
+ *   feeds also: 100ipm  100 in/min  2540 mm/min  1500mm/m
+ *               42.333mm/s  1.667ips  (per second -> per minute)
+ *
+ * Written as plain ES5 functions so the same text can be pasted into a
+ * plugin's config.html (dist/unit-input.global.js), required from Node
+ * (dist/unit-input.cjs) or imported and bundled (this file).
+ */
+
+var MM_PER_INCH = 25.4;
+
+// What's typed into a length or feed field, in mm or inches whatever the
+// machine uses, as a number in the machine's units (inches when imperial,
+// else mm): 6.35, 1/4", 1-1/2 in, 6.35mm, 0.635cm; feeds also 100ipm,
+// 2540 mm/min, 1.667ips. No unit means the machine's units already. null
+// when it can't be read. QuickCut's parser (parseUnitQuantity), plus
+// simple math from Spoilboard Toolbox (parseUnitMath) when it isn't a single value.
+function parseUnitValue(text, isImperial, kind) {
+  // A decimal comma (1,5mm, ,25in) reads as a point, but not one before
+  // exactly three digits: 1,000 or 2,540 may be a thousands separator, and
+  // 1 or 2.54 instead would be quietly wrong, so that's unreadable. After a
+  // 0 (0,125) it can only be a decimal.
+  text = String(text == null ? '' : text);
+  if (THOUSANDS.test(text)) return null;
+  text = text.replace(/,/g, '.');
+  var one = parseUnitQuantity(text, isImperial, kind);
+  return one !== null ? one : parseUnitMath(text, isImperial, kind);
+}
+// Why parseUnitValue can't read text, when it's a comma before exactly three
+// digits: a message to show the operator, e.g. "1,000 could be 1000 or
+// 1.000: write 1000, or 1,0 for a decimal". null otherwise.
+function unitValueProblem(text) {
+  var m = THOUSANDS.exec(String(text == null ? '' : text));
+  if (!m) return null;
+  // The decimal with the comma shortened (1,0), or with a point when it can't be (1.125).
+  var short = m[3].replace(/0+$/, '') || '0';
+  return m[2] + ',' + m[3] + ' could be ' + m[2] + m[3] + ' or ' + m[2] + '.' + m[3] + ': write ' + m[2] + m[3] + ', or ' +
+    (short.length < 3 ? m[2] + ',' + short : m[2] + '.' + m[3]) + ' for a decimal';
+}
+// A comma that may be a thousands separator: digits not starting with 0, a
+// comma, exactly three digits.
+var THOUSANDS = /(^|[^\d])([1-9]\d*),(\d{3})(?!\d)/;
+// mm per unit (per minute for feeds) of the units a field takes.
+function unitMmPer(kind) {
+  var MM_PER = { mm: 1, cm: 10, 'in': 25.4, inch: 25.4, inches: 25.4, '"': 25.4 };
+  if (kind === 'feed') {
+    // Per minute (what G94 feeds use); "/m" is read as per minute.
+    MM_PER['mm/min'] = 1;
+    MM_PER['mm/m'] = 1;
+    MM_PER['in/min'] = 25.4;
+    MM_PER['in/m'] = 25.4;
+    MM_PER['inch/min'] = 25.4;
+    MM_PER.ipm = 25.4;
+    // Per second, scaled to per minute.
+    MM_PER['mm/s'] = 60;
+    MM_PER['mm/sec'] = 60;
+    MM_PER['in/s'] = 25.4 * 60;
+    MM_PER['in/sec'] = 25.4 * 60;
+    MM_PER.ips = 25.4 * 60;
+  }
+  return MM_PER;
+}
+// Simple math in a field, as CAD tools allow: + - * / and brackets, each
+// number with or without a unit: 8mm*2, 4+6, 1in+4mm, (1/4"+2mm)/2. A
+// number without a unit is in the machine's units when added or
+// subtracted, else a plain factor. null when it can't be read, or for a
+// length times a length or anything divided by a length or by 0.
+function parseUnitMath(text, isImperial, kind) {
+  var s = String(text == null ? '' : text).trim().toLowerCase().replace(/[”″]/g, '"').replace(/''/g, '"');
+  var per = unitMmPer(kind), k = isImperial ? 25.4 : 1, i = 0;
+  var ws = function() { while (s[i] === ' ') i++; };
+  // A number, a fraction (1/4) and a unit: { v: mm, or the bare number;
+  // d: 1 for a length (or feed), 0 for a plain number }.
+  var quantity = function() {
+    var m = /^(?:(\d+)\/(\d+)(?![\d.])|(\d+(?:\.\d*)?|\.\d+))\s*([a-z"]+(?:\/[a-z]+)?)?/.exec(s.slice(i));
+    if (!m || +m[2] === 0) return null;
+    i += m[0].length;
+    var v = m[1] != null ? m[1] / m[2] : parseFloat(m[3]);
+    if (!m[4]) return { v: v, d: 0 };
+    return Object.prototype.hasOwnProperty.call(per, m[4]) ? { v: v * per[m[4]], d: 1 } : null;
+  };
+  var expr;
+  var factor = function(signed) {
+    ws();
+    if (!signed && (s[i] === '-' || s[i] === '+')) {
+      var neg = s[i++] === '-', f = factor(true);
+      return f && { v: neg ? -f.v : f.v, d: f.d };
+    }
+    if (s[i] !== '(') return quantity();
+    i++;
+    var e = expr();
+    ws();
+    if (!e || s[i] !== ')') return null;
+    i++;
+    return e;
+  };
+  var term = function() {
+    var a = factor();
+    for (;;) {
+      ws();
+      var op = s[i];
+      if (op !== '*' && op !== '/') return a;
+      i++;
+      var b = factor();
+      if (!a || !b) return null;
+      if (op === '*') { if (a.d + b.d > 1) return null; a = { v: a.v * b.v, d: a.d + b.d }; }
+      else { if (b.d || b.v === 0) return null; a = { v: a.v / b.v, d: a.d }; }
+    }
+  };
+  expr = function() {
+    var a = term();
+    for (;;) {
+      ws();
+      var op = s[i];
+      if (op !== '+' && op !== '-') return a;
+      i++;
+      var b = term();
+      if (!a || !b) return null;
+      if (a.d !== b.d) { if (a.d) b = { v: b.v * k, d: 1 }; else a = { v: a.v * k, d: 1 }; }
+      a = { v: op === '+' ? a.v + b.v : a.v - b.v, d: a.d };
+    }
+  };
+  var r = expr();
+  ws();
+  if (!r || i < s.length || !isFinite(r.v)) return null;
+  return parseFloat((r.d ? r.v / k : r.v).toFixed(isImperial ? 4 : 3));
+}
+function parseUnitQuantity(text, isImperial, kind) {
+  var t = String(text == null ? '' : text).trim().toLowerCase()
+    .replace(/[”″]/g, '"').replace(/''/g, '"');
+  var m = t.match(/^([+-])?\s*(\d+(?:\.\d*)?|\.\d+)(?:(?:\s+|-)(\d+)\/(\d+)|\/(\d+))?\s*([a-z"/]*)$/);
+  if (!m) return null;
+  var whole = parseFloat(m[2]);
+  var value;
+  if (m[3] != null) {
+    // Mixed number: 1-1/2 or 1 1/2. The whole part must be an integer.
+    if (/\./.test(m[2]) || +m[4] === 0) return null;
+    value = whole + (+m[3]) / (+m[4]);
+  } else if (m[5] != null) {
+    // Plain fraction: 1/4.
+    if (/\./.test(m[2]) || +m[5] === 0) return null;
+    value = whole / (+m[5]);
+  } else {
+    value = whole;
+  }
+  if (m[1] === '-') value = -value;
+
+  var MM_PER = unitMmPer(kind);
+  var unit = m[6];
+  if (!unit) return value;
+  if (!Object.prototype.hasOwnProperty.call(MM_PER, unit)) return null;
+  var mm = value * MM_PER[unit];
+  var out = isImperial ? mm / 25.4 : mm;
+  return parseFloat(out.toFixed(isImperial ? 4 : 3));
+}
+
+/** Rounds for showing: 4 decimals in inches (sub-thou), 3 in mm. */
+function roundDisplay(v, isImperial) {
+  return parseFloat(v.toFixed(isImperial ? 4 : 3));
+}
+
+/** mm to the active units (not rounded). */
+function mmToDisplay(mm, isImperial) {
+  return isImperial ? mm / MM_PER_INCH : mm;
+}
+
+/**
+ * The active units back to mm. In inches it gives the shortest mm number
+ * that shows as the same inches, so a value that started in mm comes back
+ * as it was (6 mm shows as 0.2362 in and returns as 6, not 5.99948), and
+ * a real inch value stays exact (0.25 in is 6.35).
+ */
+function displayToMm(val, isImperial) {
+  if (!isImperial) return val;
+  var mm = val * MM_PER_INCH, shown = roundDisplay(val, true);
+  for (var d = 0; d <= 4; d++) {
+    var r = parseFloat(mm.toFixed(d));
+    if (roundDisplay(r / MM_PER_INCH, true) === shown) return r;
+  }
+  return mm;
+}
+
+/** A mm value as field text in the active units: 6 -> "6" or "0.2362". */
+function formatMm(mm, isImperial) {
+  return String(roundDisplay(mmToDisplay(mm, isImperial), isImperial));
+}
+
+/**
+ * Typed text to mm (lengths) or mm/min (feeds), whatever unit was typed;
+ * a plain number is in the active units. null when unreadable.
+ */
+function textToMm(text, isImperial, kind) {
+  var v = parseUnitValue(text, isImperial, kind);
+  return v == null ? null : displayToMm(v, isImperial);
+}
+
+/**
+ * A default given in mm, snapped to a round inch size for an imperial
+ * machine: 0.005 under 1/16, then 1/16 under 1, 1/8 under 4, 1/2 above
+ * (so 3 mm shows as 0.125, not 0.1181).
+ */
+function roundInches(inch) {
+  var a = Math.abs(inch), step = a < 0.0625 ? 0.005 : a < 1 ? 1 / 16 : a < 4 ? 1 / 8 : 1 / 2;
+  return a ? Math.sign(inch) * Math.max(step, Math.round(a / step) * step) : 0;
+}
+
+/**
+ * The usual step of a field in the units shown: { step, fine }. A length
+ * steps by 1 mm or 1/16" (fine 0.1 mm or 0.005"), a feed by 100 mm/min or
+ * 5 in/min (fine 10 or 0.5), anything else by 1 (fine 0.1).
+ */
+function unitStep(kind, isImperial) {
+  if (kind === 'length') return isImperial ? { step: 0.0625, fine: 0.005 } : { step: 1, fine: 0.1 };
+  if (kind === 'feed') return isImperial ? { step: 5, fine: 0.5 } : { step: 100, fine: 10 };
+  return { step: 1, fine: 0.1 };
+}
+
+/**
+ * Makes every field under `root` that has a data-unit attribute
+ * ("length" or "feed") work like QuickCut's:
+ * - Leaving it (or Enter) rewrites what was typed as a plain number in the
+ *   active units ("6mm" -> 0.2362 on an inch machine) and fires `input`.
+ *   It listens for blur (not focusout, which fires after the field's own
+ *   blur) in the capture phase on root, so the plugin's own blur,
+ *   focusout and Enter handlers see the plain number.
+ * - Up / Down step the value like Chrome DevTools, in the field's units: by
+ *   its data-step, else unitStep's (1 mm or 1/16", 100 mm/min or 5 in/min),
+ *   Shift x10, Alt (Option) the fine step (0.1 mm or 0.005"), Ctrl
+ *   (Command) 0.001. A step never
+ *   goes under the field's min (data-min or min): it stops at a whole
+ *   minimum and doesn't move for an odd one. data-integer steps by 1 or
+ *   more. Each step fires `input`, then calls opts.onStep(el).
+ * Fields should be type="text" (a number input drops 1/4" before JS sees
+ * it). opts.imperial: a boolean, or a function read each time.
+ * Returns a function that removes the listeners.
+ */
+function wireUnitFields(root, opts) {
+  opts = opts || {};
+  function imperial() {
+    return typeof opts.imperial === 'function' ? !!opts.imperial() : !!opts.imperial;
+  }
+  function unitField(el) {
+    return el && el.getAttribute && el.tagName === 'INPUT' && el.getAttribute('data-unit') ? el : null;
+  }
+  function normalize(el) {
+    var v = parseUnitValue(el.value, imperial(), el.getAttribute('data-unit'));
+    if (v == null || String(v) === el.value.trim()) return;
+    el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function onBlur(evt) {
+    var el = unitField(evt.target);
+    if (el) normalize(el);
+  }
+  function onKeyDown(evt) {
+    var el = unitField(evt.target);
+    if (!el || el.disabled || el.readOnly) return;
+    if (evt.key === 'Enter') { normalize(el); return; }
+    if (opts.arrows === false || (evt.key !== 'ArrowUp' && evt.key !== 'ArrowDown')) return;
+    if (el.parentNode && el.parentNode.classList && el.parentNode.classList.contains('nc-step')) return; // wireSteppers steps it
+    var imp = imperial();
+    var current = parseUnitValue(el.value, imp, el.getAttribute('data-unit'));
+    if (current == null || !isFinite(current)) current = 0;
+    var u = unitStep(el.getAttribute('data-unit'), imp), own = parseFloat(el.getAttribute('data-step'));
+    var base = own > 0 ? own : u.step;
+    var step = evt.ctrlKey || evt.metaKey ? 0.001 : (evt.shiftKey ? base * 10 : (evt.altKey ? u.fine : base));
+    if (el.hasAttribute('data-integer')) step = Math.max(1, step);
+    var next = current + (evt.key === 'ArrowUp' ? step : -step);
+    var min = parseFloat(el.getAttribute('data-min') != null ? el.getAttribute('data-min') : el.getAttribute('min'));
+    if (isFinite(min) && next < min) {
+      if (!Number.isInteger(min)) { evt.preventDefault(); return; }
+      next = min;
+    }
+    next = parseFloat(next.toFixed(imp ? 4 : 3));
+    evt.preventDefault();
+    if (String(next) === el.value) return;
+    el.value = next;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    if (opts.onStep) opts.onStep(el);
+  }
+  root.addEventListener('blur', onBlur, true);
+  root.addEventListener('keydown', onKeyDown, true);
+  return function unwire() {
+    root.removeEventListener('blur', onBlur, true);
+    root.removeEventListener('keydown', onKeyDown, true);
+  };
+}
+
+// The stepper's look, as ncSender's probe dialog (ProbeStepper): the frame is
+// the field, the input inside it between the - and + buttons. The input is
+// width 0 and grows to fill the box: its own width (20 characters) would set
+// a grid column's minimum. A read-only field's buttons are hidden. ncSender's dialog
+// rules beat plugin classes, hence !important on the buttons. wireSteppers adds
+// it once to the page (opts.css false to style it yourself).
+var STEPPER_CSS = '.nc-step{display:flex;align-items:stretch;width:100%;height:36px;box-sizing:border-box;' +
+  'border:1px solid var(--color-border,#888);border-radius:var(--radius-small,4px);background:var(--color-surface,#fff);overflow:hidden}' +
+  '.nc-step:focus-within{border-color:var(--color-accent,#1abc9c)}' +
+  '.nc-step:has([aria-invalid="true"]){border-color:#d32f2f}' +
+  '.nc-step.is-disabled{opacity:.55}' +
+  '.nc-step.is-readonly .nc-step-btn{visibility:hidden}' +
+  '.nc-step>input{flex:1 1 0;min-width:0;width:0;height:100%;margin:0;border:0 !important;border-radius:0;' +
+  'background:transparent;padding:0 4px;text-align:center;box-shadow:none !important;outline:none}' +
+  '.nc-step-btn{flex:0 0 34px;border:0 !important;padding:0 !important;margin:0;border-radius:0 !important;min-width:0 !important;' +
+  'background:color-mix(in srgb,var(--color-text-secondary,#888) 20%,var(--color-surface,#fff)) !important;' +
+  'color:var(--color-text-primary,#222) !important;font-family:inherit;font-size:1.25rem !important;font-weight:700;line-height:1;' +
+  'cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}' +
+  '.nc-step-btn:active:not(:disabled){background:color-mix(in srgb,var(--color-accent,#1abc9c) 35%,var(--color-surface,#fff)) !important}' +
+  '.nc-step-btn:disabled{opacity:.4;cursor:default}';
+
+/**
+ * - value + buttons around number fields, for a touch screen (as ncSender's
+ * probe dialog). For every field matching opts.selector (default
+ * 'input[data-unit], input[data-step]') under root:
+ *   - the buttons take no keyboard focus (tabindex -1): Tab still goes from
+ *     field to field;
+ *   - a press steps to the next whole step (4.3 + 1 -> 5), holding repeats
+ *     faster; Up / Down step too (Shift x10);
+ *   - each step fires `input` on the field; the end of a press (a release,
+ *     an arrow key, a click with no pointer) that changed the value fires
+ *     `change`, then calls opts.onCommit(el);
+ *   - a touch that turns into a scroll (pointercancel before the first
+ *     repeat) puts the value back and fires no change;
+ *   - an empty field steps from 0 (clamped to min and max), except - on a
+ *     field with data-blank-ok (or stepOf's blankOk: true), which stays blank;
+ *   - the buttons are disabled with the field, when it's read-only (hidden
+ *     too, class is-readonly), and at its limits; they're named after the
+ *     field's label ("Increase Depth"): its <label>, aria-labelledby, else
+ *     aria-label.
+ * Step, min and max: opts.stepOf(el, imperial) -> { step, min, max, blankOk }
+ * in the units shown, else the field's data-step (or step), data-min (or
+ * min) and data-max (or max); with no step, unitStep's for its data-unit
+ * (1 mm or 1/16", 100 mm/min or 5 in/min, else 1). Typed units are read first (data-unit).
+ * Wire wireUnitFields too for typed units: it leaves the arrows to this.
+ * Returns { refresh, unwire }: refresh() after changing a field's value,
+ * disabled, read-only, label or limits from code (input and change events refresh by themselves).
+ */
+function wireSteppers(root, opts) {
+  opts = opts || {};
+  var doc = root.ownerDocument || document;
+  function imperial() {
+    return typeof opts.imperial === 'function' ? !!opts.imperial() : !!opts.imperial;
+  }
+  function attrNum(el, a, b) {
+    var t = el.getAttribute(a) != null ? el.getAttribute(a) : el.getAttribute(b);
+    var v = t == null || t === '' ? NaN : parseFloat(t);
+    return isFinite(v) ? v : null;
+  }
+  function spec(el) {
+    var imp = imperial(), s = (opts.stepOf && opts.stepOf(el, imp)) ||
+      { step: attrNum(el, 'data-step', 'step'), min: attrNum(el, 'data-min', 'min'), max: attrNum(el, 'data-max', 'max') };
+    return {
+      step: s.step > 0 ? s.step : unitStep(el.getAttribute('data-unit'), imp).step,
+      min: s.min == null ? -Infinity : s.min, max: s.max == null ? Infinity : s.max,
+      blankOk: !!s.blankOk || el.hasAttribute('data-blank-ok')
+    };
+  }
+  function valueOf(el) {
+    var t = el.value.trim();
+    if (!t) return null;
+    var v = el.getAttribute('data-unit') ? parseUnitValue(t, imperial(), el.getAttribute('data-unit')) : Number(t.replace(',', '.'));
+    return v == null || !isFinite(v) ? null : v;
+  }
+  function decimals(step) {
+    var s = String(step);
+    return s.indexOf('.') < 0 ? 0 : s.length - s.indexOf('.') - 1;
+  }
+  function fire(el, type) {
+    el.dispatchEvent(new Event(type, { bubbles: true }));
+  }
+  function bump(el, dir, times) {
+    if (el.disabled || el.readOnly) return false;
+    var s = spec(el), step = s.step * (times || 1), cur = valueOf(el);
+    if (cur == null && dir < 0 && s.blankOk) return false; // blank means something
+    if (cur == null) cur = 0; // an empty field steps from 0, not from its minimum
+    var next = (dir > 0 ? Math.floor(cur / step + 1e-6) + 1 : Math.ceil(cur / step - 1e-6) - 1) * step;
+    if (!isFinite(next)) return false;
+    next = Math.min(s.max, Math.max(s.min, next));
+    var text = String(Number(next.toFixed(decimals(s.step) + 2)));
+    if (text === el.value.trim()) return false;
+    el.value = text;
+    fire(el, 'input');
+    return true;
+  }
+  // Text of a node, leaving out the stepper box (a <label> may wrap it) and
+  // controls in it (a menu's every option, a button's text).
+  function textOf(n, skip) {
+    if (n === skip || /^(SELECT|BUTTON|TEXTAREA|INPUT)$/.test(n.tagName)) return '';
+    if (n.nodeType === 3) return n.nodeValue;
+    var t = '';
+    for (var c = n.firstChild; c; c = c.nextSibling) t += textOf(c, skip);
+    return t;
+  }
+  function nameOf(box) {
+    var el = box.input, t = '';
+    // A <label> wrapping the field labels the - button once the box is in
+    // it (its first labelable descendant): the label around is read too.
+    var lab = el.labels && el.labels.length ? el.labels[0] : box.el.closest && box.el.closest('label');
+    if (lab) t = textOf(lab, box.el);
+    var ids = !t.trim() && el.getAttribute('aria-labelledby');
+    if (ids) {
+      t = ids.split(/\s+/).map(function (id) {
+        var n = id && doc.getElementById(id);
+        return n ? textOf(n, box.el) : '';
+      }).join(' ');
+    }
+    if (!t.trim()) t = el.getAttribute('aria-label') || '';
+    return t.replace(/\s+/g, ' ').trim() || 'value';
+  }
+  function label(b, text) {
+    if (b.getAttribute('aria-label') !== text) b.setAttribute('aria-label', text);
+  }
+  function refresh(box) {
+    var el = box.input, s = spec(el), v = valueOf(el), off = el.disabled || el.readOnly, name = nameOf(box);
+    box.minus.disabled = off || (v != null ? v <= s.min + 1e-9 : s.blankOk);
+    box.plus.disabled = off || (v != null && v >= s.max - 1e-9);
+    box.el.classList.toggle('is-disabled', !!el.disabled);
+    box.el.classList.toggle('is-readonly', !!el.readOnly);
+    label(box.minus, 'Decrease ' + name);
+    label(box.plus, 'Increase ' + name);
+  }
+  // held: the field being pressed; start: its text at the press; repeated:
+  // whether the hold has stepped again since.
+  var timer = null, held = null, start = null, repeated = false;
+  // The end of a press: change and onCommit, when the value moved.
+  function commit(el) {
+    fire(el, 'change');
+    if (opts.onCommit) opts.onCommit(el);
+  }
+  function release() {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (held) { var el = held; held = null; if (el.value !== start) commit(el); }
+  }
+  // The browser cancels the press when the touch turns into a scroll: a scroll
+  // never steps, so the first step is taken back and no change fires.
+  function cancel() {
+    if (held && !repeated) {
+      var el = held;
+      if (timer) { clearTimeout(timer); timer = null; }
+      held = null;
+      if (el.value !== start) { el.value = start; fire(el, 'input'); }
+      return;
+    }
+    release();
+  }
+  function button(text, dir, el) {
+    var b = doc.createElement('button');
+    b.type = 'button'; b.className = 'nc-step-btn'; b.textContent = text; b.tabIndex = -1;
+    b.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || b.disabled) return;
+      e.preventDefault(); release(); held = el; start = el.value; repeated = false; bump(el, dir);
+      var delay = 400;
+      var again = function () {
+        repeated = true;
+        if (!bump(el, dir)) return release();
+        delay = Math.max(50, delay * 0.8); timer = setTimeout(again, delay);
+      };
+      timer = setTimeout(again, delay);
+    });
+    b.addEventListener('pointerup', release); b.addEventListener('pointerleave', release);
+    b.addEventListener('pointercancel', cancel);
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    // A click with no pointer press (a screen reader, a keyboard on the button): one step.
+    b.addEventListener('click', function (e) { if (e.detail === 0 && !b.disabled && bump(el, dir)) commit(el); });
+    return b;
+  }
+  function onKey(e) {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    if (bump(e.target, e.key === 'ArrowUp' ? 1 : -1, e.shiftKey ? 10 : 1)) commit(e.target);
+  }
+  if (opts.css !== false && doc.head && !doc.getElementById('nc-step-css')) {
+    var style = doc.createElement('style');
+    style.id = 'nc-step-css'; style.textContent = STEPPER_CSS;
+    doc.head.appendChild(style);
+  }
+  var boxes = [];
+  Array.prototype.forEach.call(root.querySelectorAll(opts.selector || 'input[data-unit], input[data-step]'), function (el) {
+    if (el.parentNode && el.parentNode.classList && el.parentNode.classList.contains('nc-step')) return; // wired already
+    var box = { el: doc.createElement('div'), input: el, minus: button('−', -1, el), plus: button('+', 1, el) };
+    box.el.className = 'nc-step';
+    el.parentNode.insertBefore(box.el, el);
+    box.el.appendChild(box.minus); box.el.appendChild(el); box.el.appendChild(box.plus);
+    el.addEventListener('keydown', onKey);
+    boxes.push(box);
+  });
+  // Disabled and at-the-limit states follow the fields, however they change.
+  function sync() { boxes.forEach(refresh); }
+  root.addEventListener('input', sync); root.addEventListener('change', sync);
+  sync();
+  return {
+    refresh: sync,
+    unwire: function () {
+      release();
+      root.removeEventListener('input', sync); root.removeEventListener('change', sync);
+      boxes.forEach(function (box) {
+        box.input.removeEventListener('keydown', onKey);
+        box.el.parentNode.insertBefore(box.input, box.el);
+        box.el.parentNode.removeChild(box.el);
+      });
+      boxes = [];
+    }
+  };
+}
+
+return { MM_PER_INCH: MM_PER_INCH, parseUnitValue: parseUnitValue, unitValueProblem: unitValueProblem, unitMmPer: unitMmPer, parseUnitMath: parseUnitMath, parseUnitQuantity: parseUnitQuantity, roundDisplay: roundDisplay, mmToDisplay: mmToDisplay, displayToMm: displayToMm, formatMm: formatMm, textToMm: textToMm, roundInches: roundInches, unitStep: unitStep, wireUnitFields: wireUnitFields, STEPPER_CSS: STEPPER_CSS, wireSteppers: wireSteppers };
+})();
+if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
+/* END ncsender-unit-input */
+/* BEGIN ncsender-feeds */
+// Generated from src/feeds.js by build.mjs: edit that, then npm run build.
+var NcFeeds = (function () {
+// Starting speeds and feeds for ncSender plugins, by material: the chip
+// each tooth takes grows with the bit up to a cap; feed = RPM x flutes x
+// chip. From QuickCut's lib/starting-feeds.cjs (which followed ncCAM's
+// src/core/tools.js), so every plugin starts from the same numbers.
+//
+// Plain ES5 on purpose: build.mjs pastes it into dist/ for plugins whose
+// config.html can't load modules.
+
+// rpm: the starting spindle speed. chip: mm per tooth per mm of bit
+// diameter, up to maxChip. minChip: the least chip a deep pass may ease to
+// (a thinner one rubs and burns). stepdown, stepover: shares of the bit's
+// diameter. ramp: a ramp-in angle in degrees. wood: compression bits apply.
+// keepChip: a thinner chip melts or rubs, so Conservative keeps it.
+var MATERIALS = {
+  softwood: { name: 'Softwood', note: 'Pine, cedar', rpm: 18000, chip: 0.012, maxChip: 0.25, minChip: 0.05, stepdown: 0.5, stepover: 0.45, ramp: 5, wood: true },
+  hardwood: { name: 'Hardwood', note: 'Oak, maple, walnut', rpm: 18000, chip: 0.009, maxChip: 0.2, minChip: 0.05, stepdown: 0.35, stepover: 0.4, ramp: 4, wood: true },
+  mdf: { name: 'MDF / Plywood', note: 'Sheet goods', rpm: 18000, chip: 0.012, maxChip: 0.25, minChip: 0.05, stepdown: 0.5, stepover: 0.45, ramp: 5, wood: true },
+  hdpe: { name: 'HDPE', note: 'Cutting boards, UHMW', rpm: 15000, chip: 0.02, maxChip: 0.25, stepdown: 0.3, stepover: 0.4, ramp: 3, keepChip: true },
+  acrylic: { name: 'Acrylic', note: 'Cast or extruded', rpm: 16000, chip: 0.015, maxChip: 0.2, stepdown: 0.3, stepover: 0.4, ramp: 3, keepChip: true },
+  polycarbonate: { name: 'Polycarbonate', note: 'Lexan', rpm: 16000, chip: 0.018, maxChip: 0.22, stepdown: 0.3, stepover: 0.4, ramp: 3, keepChip: true },
+  aluminum: { name: 'Aluminum', note: '6061', rpm: 18000, chip: 0.0045, maxChip: 0.06, stepdown: 0.1, stepover: 0.25, ramp: 2, keepChip: true },
+  foam: { name: 'Foam', note: 'Tooling board', rpm: 12000, chip: 0.02, maxChip: 0.4, minChip: 0.05, stepdown: 1, stepover: 0.6, ramp: 10 }
+};
+
+function startingFeeds(bitMm, flutes, material, limits, style, deep) {
+  // By material (MATERIALS): the chip each tooth takes grows with the bit
+  // up to a cap; feed = RPM x flutes x chip; plunge 30% of the feed; depth per pass and stepover a
+  // share of the bit. HDPE takes a thick chip (a thin one melts it),
+  // polycarbonate one between it and acrylic's, aluminum a small one.
+  // limits: the machine's max feed ($110/$111), max Z rate for the plunge ($112) and
+  // spindle range ($30/$31), when known.
+  // style: 'conservative' slows the feed x0.75, even when the machine's max holds it,
+  // except where a thin chip melts or rubs (keepChip); 'aggressive' speeds it x1.25, up
+  // to the material's chip limit and the machine's max. Depth per pass and stepover
+  // x0.75 / x1.2. 'average' (or none) leaves them as is. RPM stays.
+  // deep (optional): { depthMm: Total Depth, stepMm: a Depth of Cut typed by
+  // hand, compression: a compression bit, fluteMm: its flute length, which
+  // no pass goes deeper than }. In
+  // wood (sheet goods are what it's for), a compression bit cuts in the
+  // fewest equal passes no deeper than its flutes or 3x its diameter, 2x
+  // under 6 mm and 1x under 3 mm, where a long pass snaps it, and 1x from
+  // 9.5 mm (3/8") unless Aggressive, where a full-depth pass asks more of
+  // the spindle and the machine than most hobby ones have (its down-cut
+  // top only cleans the face once a pass is past its up-cut tip). A pass
+  // deeper than the bit is wide
+  // loads and bends it: the chip comes down a little, to 87.5% at 2x and
+  // 75% at 3x and past (in wood, heat from a thin chip matters more than
+  // the bend), but not under the material's least chip (minChip, mm, by
+  // the style: a thinner one rubs and burns), nor where a thin chip melts
+  // (keepChip).
+  var m = MATERIALS[material] || MATERIALS.mdf, L = limits || {};
+  var S = { conservative: { chip: 0.75, cut: 0.75 }, aggressive: { chip: 1.25, cut: 1.2 } }[style] || { chip: 1, cut: 1 };
+  var rpm = Math.round(Math.min(L.maxRpm || 24000, Math.max(L.minRpm || 0, m.rpm)));
+  // The feed starts at most 4000 mm/min (or the machine's max, if less).
+  // A bit whose chip needs more at that RPM turns slower instead, so the
+  // chip stays the material's (a thin chip rubs and burns), down to
+  // 12000 RPM or the spindle's minimum (below it a hobby
+  // spindle's torque falls off); one that still needs more there,
+  // a surfacing bit, say, gets it, up to the machine's max feed ($110).
+  var cut = Math.min(m.maxChip, m.chip * bitMm), n = flutes || 2;
+  var startFeed = Math.min(L.maxFeed || 4000, 4000), slowest = Math.min(rpm, Math.max(L.minRpm || 0, 12000));
+  var rpmLowered = rpm * n * cut > startFeed && rpm > slowest;
+  if (rpmLowered) rpm = Math.max(slowest, Math.round(startFeed / (n * cut) / 100) * 100);
+  var maxFeed = rpm <= slowest && rpm * n * cut > startFeed ? Math.max(startFeed, L.maxFeed || 0) : startFeed;
+  var perRev = rpm * n;
+  var avg = Math.min(maxFeed, perRev * cut);
+  var raw = S.chip < 1 ? avg * (m.keepChip ? 1 : S.chip) : perRev * Math.min(m.maxChip, m.chip * bitMm * S.chip);
+  var D = deep || {}, step = Math.max(0.05, bitMm * m.stepdown * S.cut), passes = 0;
+  if (D.compression && m.wood && D.depthMm > 0 && bitMm > 0) {
+    var times = bitMm >= 9.5 && style !== 'aggressive' ? 1 : bitMm >= 6 ? 3 : bitMm >= 3 ? 2 : 1;
+    var most = Math.min(D.fluteMm > 0 ? D.fluteMm : Infinity, times * bitMm);
+    passes = Math.max(1, Math.ceil(D.depthMm / most - 1e-9));
+    step = D.depthMm / passes;
+  }
+  // No pass deeper than the flutes, when the tool table gives them.
+  if (D.fluteMm > 0) step = Math.min(step, D.fluteMm);
+  var pass = D.stepMm > 0 ? D.stepMm : step, ratio = bitMm > 0 ? pass / bitMm : 0;
+  // deepChip: how much the deep pass took off the feed, after the caps.
+  var shallow = Math.min(maxFeed, Math.max(150, raw));
+  if (!m.keepChip && ratio > 1 && raw > 0) {
+    var eased = raw * Math.max(0.75, 1 - 0.125 * (ratio - 1)), least = Math.min(raw, perRev * (m.minChip || 0) * S.chip);
+    raw = Math.max(eased, least);
+  }
+  var exact = Math.min(maxFeed, Math.max(150, raw)), feed = Math.round(exact), deepChip = exact / shallow;
+  return { rpm: rpm, chipMm: exact / perRev, feedMm: feed, capped: raw > maxFeed, maxFeedMm: maxFeed, rpmLowered: rpmLowered, deepChip: deepChip, passes: passes,
+           plungeMm: Math.round(Math.min(L.maxPlunge || Infinity, startFeed * 0.3, Math.max(60, feed * 0.3))), stepMm: step, stepoverPct: Math.round(Math.min(0.9, m.stepover * S.cut) * 100) };
+}
+
+return { MATERIALS: MATERIALS, startingFeeds: startingFeeds };
+})();
+if (typeof window !== 'undefined') window.NcFeeds = NcFeeds;
+/* END ncsender-feeds */
+/* BEGIN lib/stroke-font.cjs */
+// A single-stroke font, from Spoilboard Toolbox (com.tmuka.spoilboard-toolbox) by way of
+// Laser Toolbox (lib/stroke-font.cjs, which adds % / +): keep the glyphs in step.
+var STROKE_FONT = (function() {
+  var O = [[1, 0], [0, 1], [0, 5], [1, 6], [3, 6], [4, 5], [4, 1], [3, 0], [1, 0]];
+  var P = [[0, 0], [0, 6], [3, 6], [4, 5], [4, 4], [3, 3], [0, 3]];
+  return {
+    A: [[[0, 0], [0, 4], [2, 6], [4, 4], [4, 0]], [[0, 3], [4, 3]]],
+    B: [[[0, 0], [0, 6], [3, 6], [4, 5], [4, 4], [3, 3], [0, 3]], [[3, 3], [4, 2], [4, 1], [3, 0], [0, 0]]],
+    C: [[[4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0], [3, 0], [4, 1]]],
+    D: [[[0, 0], [0, 6], [2, 6], [4, 4], [4, 2], [2, 0], [0, 0]]],
+    E: [[[4, 6], [0, 6], [0, 0], [4, 0]], [[0, 3], [3, 3]]],
+    F: [[[4, 6], [0, 6], [0, 0]], [[0, 3], [3, 3]]],
+    G: [[[4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0], [3, 0], [4, 1], [4, 3], [2, 3]]],
+    H: [[[0, 0], [0, 6]], [[4, 0], [4, 6]], [[0, 3], [4, 3]]],
+    I: [[[1, 6], [3, 6]], [[2, 6], [2, 0]], [[1, 0], [3, 0]]],
+    J: [[[4, 6], [4, 1], [3, 0], [1, 0], [0, 1]]],
+    K: [[[0, 0], [0, 6]], [[4, 6], [0, 2]], [[1, 3], [4, 0]]],
+    L: [[[0, 6], [0, 0], [4, 0]]],
+    M: [[[0, 0], [0, 6], [2, 3], [4, 6], [4, 0]]],
+    N: [[[0, 0], [0, 6], [4, 0], [4, 6]]],
+    O: [O],
+    P: [P],
+    Q: [O, [[2, 2], [4, 0]]],
+    R: [P, [[2, 3], [4, 0]]],
+    S: [[[4, 5], [3, 6], [1, 6], [0, 5], [0, 4], [1, 3], [3, 3], [4, 2], [4, 1], [3, 0], [1, 0], [0, 1]]],
+    T: [[[0, 6], [4, 6]], [[2, 6], [2, 0]]],
+    U: [[[0, 6], [0, 1], [1, 0], [3, 0], [4, 1], [4, 6]]],
+    V: [[[0, 6], [2, 0], [4, 6]]],
+    W: [[[0, 6], [1, 0], [2, 3], [3, 0], [4, 6]]],
+    X: [[[0, 0], [4, 6]], [[0, 6], [4, 0]]],
+    Y: [[[0, 6], [2, 3], [4, 6]], [[2, 3], [2, 0]]],
+    Z: [[[0, 6], [4, 6], [0, 0], [4, 0]]],
+    '0': [O, [[1, 1], [3, 5]]],
+    '1': [[[1, 5], [2, 6], [2, 0]], [[1, 0], [3, 0]]],
+    '2': [[[0, 5], [1, 6], [3, 6], [4, 5], [4, 4], [0, 0], [4, 0]]],
+    '3': [[[0, 5], [1, 6], [3, 6], [4, 5], [4, 4], [3, 3], [1, 3]], [[3, 3], [4, 2], [4, 1], [3, 0], [1, 0], [0, 1]]],
+    '4': [[[3, 0], [3, 6], [0, 2], [4, 2]]],
+    '5': [[[4, 6], [0, 6], [0, 3], [3, 3], [4, 2], [4, 1], [3, 0], [1, 0], [0, 1]]],
+    '6': [[[4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0], [3, 0], [4, 1], [4, 2], [3, 3], [0, 3]]],
+    '7': [[[0, 6], [4, 6], [1, 0]]],
+    '8': [[[1, 3], [0, 4], [0, 5], [1, 6], [3, 6], [4, 5], [4, 4], [3, 3], [1, 3], [0, 2], [0, 1], [1, 0], [3, 0], [4, 1], [4, 2], [3, 3]]],
+    '9': [[[0, 1], [1, 0], [3, 0], [4, 1], [4, 5], [3, 6], [1, 6], [0, 5], [0, 4], [1, 3], [4, 3]]],
+    '.': [[[2, 0], [2, 0.5]]],
+    '-': [[[1, 3], [3, 3]]],
+    '%': [[[0, 0], [4, 6]], [[0, 6], [1, 6], [1, 5], [0, 5], [0, 6]], [[3, 1], [4, 1], [4, 0], [3, 0], [3, 1]]],
+    '/': [[[0, 0], [4, 6]]],
+    '+': [[[2, 1], [2, 5]], [[0, 3], [4, 3]]]
+  };
+})();
+// How wide text is at a height.
+function textWidth(text, h) { return String(text).length ? (String(text).length * 6 - 2) * h / 6 : 0; }
+// Text as strokes (lists of points, mm), its bottom left at (x, y).
+function textStrokes(text, x, y, h) {
+  var k = h / 6, out = [];
+  String(text).toUpperCase().split('').forEach(function(ch, i) {
+    (STROKE_FONT[ch] || []).forEach(function(line) {
+      out.push(line.map(function(p) { return { x: x + (i * 6 + p[0]) * k, y: y + p[1] * k }; }));
+    });
+  });
+  return out;
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { STROKE_FONT: STROKE_FONT, textWidth: textWidth, textStrokes: textStrokes };
+/* END lib/stroke-font.cjs */
+/* BEGIN lib/feeds-test.cjs */
+// Feeds & Speeds Test: a grid of test cuts in a scrap of the material, each
+// cell at its own setting, so the best one can be picked by its chips, its
+// sound and its finish. Like ncLaser's material test (power across, speed
+// up), for an end mill in a spindle: the columns are feed rates, the rows
+// spindle speeds, depths of cut, stepovers or tools. The starting point
+// comes from ncsender-feeds' startingFeeds; this file only lays out the
+// grid and writes the program.
+//
+// Sizes in mm, feeds in mm/min; programs are written in mm (G21). X0 Y0 is
+// the front left corner of the test (labels included), Z0 the top of the
+// stock. Plain ES5: config.html runs it inline.
+var FeedsTest = (function () {
+  var font = typeof module !== 'undefined' && module.exports && typeof require === 'function'
+    ? require('./stroke-font.cjs')
+    : { textStrokes: textStrokes, textWidth: textWidth };
+
+  // What each test varies. Columns are always the feed rate (in mm/min, or
+  // for Tools a % of each tool's own starting feed).
+  var TESTS = {
+    speeds: { name: 'Speeds', rows: 'rpm', cell: 'slot',
+      about: 'Spindle RPM up, feed rate across: one slot per cell at one depth. Finds the chip load.' },
+    depth: { name: 'Depth', rows: 'depth', cell: 'slot',
+      about: 'Depth of cut up, feed rate across, at one RPM. Finds how deep a pass the machine takes.' },
+    stepover: { name: 'Stepover', rows: 'stepover', cell: 'pocket',
+      about: 'Stepover up, feed rate across: a small pocket per cell. Compare the floors for finish.' },
+    tools: { name: 'Tools', rows: 'tool', cell: 'slot',
+      about: 'One row per tool, each at its own starting feeds, feed (% of it) across. Compares bits.' }
+  };
+
+  var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  var MAX_ROWS = 12, MAX_COLS = 12;
+
+  function round(v, step) {
+    var dec = Math.max(0, -Math.floor(Math.log(step) / Math.LN10 + 1e-9));
+    return +(Math.round(v / step) * step).toFixed(dec);
+  }
+  // n values from a to b, evenly spaced, rounded to `step` (ncLaser's spread)
+  function spread(a, b, n, step) {
+    n = Math.max(1, Math.min(50, Math.floor(n) || 1));
+    step = step || 1;
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(round(n === 1 ? a : a + ((b - a) * i) / (n - 1), step));
+    return out;
+  }
+  // The step values of each kind are rounded to.
+  function stepFor(kind, lo, hi) {
+    var span = Math.abs(hi - lo);
+    if (kind === 'rpm') return span >= 4000 ? 500 : 100;
+    if (kind === 'feed') return span >= 1000 ? 50 : 10;
+    if (kind === 'depth') return span >= 2 ? 0.1 : 0.05;
+    if (kind === 'stepover' || kind === 'feedPct') return span >= 20 ? 5 : 1;
+    return 1;
+  }
+  var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
+
+  // The first round's grid around the starting feeds. base: { rpm, feed,
+  // depth, stepoverPct } (startingFeeds' rpm, feedMm, stepMm, stepoverPct);
+  // lim: { maxFeed, maxRpm, minRpm }. Wide on purpose: every machine finds a
+  // good cell somewhere; Refine then narrows around it.
+  // Returns { rFrom, rTo, rows, cFrom, cTo, cols } (Tools: rows from the list).
+  function defaults(test, base, lim) {
+    lim = lim || {};
+    var maxFeed = lim.maxFeed > 0 ? lim.maxFeed : Infinity;
+    var maxRpm = lim.maxRpm > 0 ? lim.maxRpm : 24000, minRpm = lim.minRpm > 0 ? lim.minRpm : 0;
+    var feedRange = function (lo, hi, n) {
+      var a = Math.min(base.feed * lo, maxFeed), b = Math.min(base.feed * hi, maxFeed);
+      var st = stepFor('feed', a, b);
+      return { cFrom: round(a, st), cTo: round(b, st), cols: n };
+    };
+    var o;
+    if (test === 'speeds') {
+      var a = clamp(base.rpm * 0.75, minRpm, maxRpm), b = clamp(base.rpm * 1.25, minRpm, maxRpm);
+      var st = stepFor('rpm', a, b);
+      o = { rFrom: round(a, st), rTo: round(b, st), rows: b - a >= 1000 ? 3 : 1 };
+      return mix(o, feedRange(0.6, 1.4, 5));
+    }
+    if (test === 'depth') {
+      o = { rFrom: round(base.depth * 0.5, 0.05), rTo: round(base.depth * 1.5, 0.05), rows: 3 };
+      return mix(o, feedRange(0.7, 1.3, 4));
+    }
+    if (test === 'stepover') {
+      var s0 = clamp(Math.round(base.stepoverPct * 0.5 / 5) * 5, 5, 90);
+      var s1 = clamp(Math.round(base.stepoverPct * 1.5 / 5) * 5, s0, 90);
+      o = { rFrom: s0, rTo: s1, rows: s1 > s0 ? 3 : 1 };
+      return mix(o, feedRange(0.8, 1.2, 3));
+    }
+    return { rFrom: null, rTo: null, rows: null, cFrom: 70, cTo: 130, cols: 5 };
+  }
+  function mix(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
+
+  // The next round around a picked cell: one row step and one column step
+  // either side, as many rows and columns as before, so each round is about
+  // (count - 1) / 2 times finer. o: the grid's { rFrom, rTo, rows, cFrom,
+  // cTo, cols }; cell: { row, col } values (row: RPM, depth or stepover;
+  // col: feed, or % for Tools). Returns new settings (o is not changed).
+  function refine(test, o, cell, lim) {
+    lim = lim || {};
+    var n = mix(o, {});
+    var around = function (v, from, to, count, lo, hi, kind) {
+      var stepV = count > 1 ? Math.abs(to - from) / (count - 1) : Math.abs(v) * 0.2;
+      var a = v - stepV, b = v + stepV;
+      if (a < lo) { b += lo - a; a = lo; }
+      if (b > hi) { a = Math.max(lo, a - (b - hi)); b = hi; }
+      var st = stepFor(kind, a, b);
+      return [round(a, st), round(b, st)];
+    };
+    var cr = test === 'tools'
+      ? around(cell.col, o.cFrom, o.cTo, o.cols, 10, 300, 'feedPct')
+      : around(cell.col, o.cFrom, o.cTo, o.cols, 10, lim.maxFeed > 0 ? lim.maxFeed : 1e6, 'feed');
+    n.cFrom = cr[0]; n.cTo = cr[1];
+    if (test === 'speeds' || test === 'depth' || test === 'stepover') {
+      var lo = test === 'speeds' ? (lim.minRpm > 0 ? lim.minRpm : 1000) : test === 'depth' ? 0.05 : 1;
+      var hi = test === 'speeds' ? (lim.maxRpm > 0 ? lim.maxRpm : 24000) : test === 'depth' ? 1e3 : 100;
+      var rr = around(cell.row, o.rFrom, o.rTo, o.rows, lo, hi, test === 'speeds' ? 'rpm' : test);
+      n.rFrom = rr[0]; n.rTo = rr[1];
+      if (n.rows < 2) n.rows = 3;
+    }
+    return n;
+  }
+
+  // Each cell's own settings. p: { test, rows: [...], cols: [...], tool:
+  // { dia, flutes }, rpm, feed, plunge, depth, stepoverPct (the values the
+  // test holds), tools: [{ dia, flutes, number, name, rpm, feed, plunge,
+  // depth }] for Tools }. Returns [{ r, c, rpm, feed, plunge, depth,
+  // stepoverPct, dia, flutes, tool, chip }].
+  function settings(p) {
+    var out = [];
+    var rows = p.test === 'tools' ? (p.tools || []) : p.rows;
+    for (var r = 0; r < rows.length; r++) {
+      for (var c = 0; c < p.cols.length; c++) {
+        var s = {
+          r: r, c: c, rpm: p.rpm, feed: p.cols[c], plunge: p.plunge, depth: p.depth,
+          stepoverPct: p.stepoverPct, dia: p.tool.dia, flutes: p.tool.flutes, tool: p.tool
+        };
+        if (p.test === 'speeds') s.rpm = rows[r];
+        else if (p.test === 'depth') s.depth = rows[r];
+        else if (p.test === 'stepover') s.stepoverPct = rows[r];
+        else {
+          var t = rows[r];
+          s.tool = t; s.dia = t.dia; s.flutes = t.flutes; s.rpm = t.rpm; s.depth = t.depth;
+          s.plunge = t.plunge; s.feed = Math.round(t.feed * p.cols[c] / 100);
+          s.pct = p.cols[c];
+        }
+        s.chip = s.rpm > 0 && s.flutes > 0 ? s.feed / (s.rpm * s.flutes) : 0;
+        // Material removed, cm3/min: a slot is the bit's width.
+        var width = TESTS[p.test].cell === 'pocket' ? s.dia * s.stepoverPct / 100 : s.dia;
+        s.mrr = width * s.depth * s.feed / 1000;
+        out.push(s);
+      }
+    }
+    return out;
+  }
+
+  // The grid on the stock: cells, their cutting paths and the labels.
+  // p (as settings, plus): slotLength, pocketSize, gap (wall between cells),
+  // labels ('off' | 'letters' | 'values'), labelH, rowText(v, r), colText(v,
+  // c) for 'values'. Returns { cells: [settings + x, y, w, h], labels:
+  // [strokes], labelDia, labelH, size: [w, h], problems: [] }.
+  function layout(p) {
+    var cells = settings(p), problems = [];
+    var pocket = TESTS[p.test].cell === 'pocket';
+    var rowsN = p.test === 'tools' ? (p.tools || []).length : p.rows.length;
+    var gap = Math.max(1, p.gap || 0);
+    var maxDia = 0;
+    cells.forEach(function (s) { maxDia = Math.max(maxDia, s.dia); });
+    var cellW = pocket ? p.pocketSize : p.slotLength;
+    if (!(cellW > 0)) problems.push(pocket ? 'Pocket Size must be more than 0' : 'Slot Length must be more than 0');
+    if (!pocket && cellW < 3 * maxDia) problems.push('Slot Length must be at least 3x the bit (' + round(3 * maxDia, 0.1) + ' mm)');
+    if (pocket && cellW < 3 * maxDia) problems.push('Pocket Size must be at least 3x the bit (' + round(3 * maxDia, 0.1) + ' mm)');
+    // Row heights: a slot is the bit wide; a pocket is square.
+    var rowH = [];
+    for (var r = 0; r < rowsN; r++) {
+      var d = p.test === 'tools' ? p.tools[r].dia : p.tool.dia;
+      rowH.push(pocket ? cellW : d);
+    }
+    // Labels are cut with the last tool the program has in the spindle.
+    var labelDia = p.test === 'tools' && rowsN ? p.tools[rowsN - 1].dia : p.tool.dia;
+    var mode = p.labels || 'letters', labels = [];
+    var rowText = mode === 'values' && p.rowText ? p.rowText : function (v, i) { return LETTERS.charAt(i); };
+    var colText = mode === 'values' && p.colText ? p.colText : function (v, i) { return String(i + 1); };
+    // Auto: 3.5x the bit (legible from 3x), at least 5 mm
+    var h = p.labelH > 0 ? p.labelH : Math.max(5, 3.5 * labelDia);
+    var pad = Math.max(gap, labelDia) + labelDia / 2;
+    // Each row as far from the next as its label needs (a slot is narrower
+    // than a legible label), the slot in the middle of its band.
+    var rowY = [], y = 0, band = [];
+    for (r = 0; r < rowsN; r++) {
+      var need = mode === 'off' ? 0 : h + labelDia + 1;
+      band.push(Math.max(rowH[r] + gap, need));
+    }
+    for (r = 0; r < rowsN; r++) {
+      rowY.push(y + (band[r] - gap - rowH[r]) / 2);
+      y += band[r];
+    }
+    var gridTop = rowsN ? rowY[rowsN - 1] + rowH[rowsN - 1] : 0;
+    var left = 0, smallest = Infinity;
+    var rowsV = p.test === 'tools' ? p.tools : p.rows;
+    if (mode !== 'off' && rowsN) {
+      var widest = 0;
+      for (r = 0; r < rowsN; r++) widest = Math.max(widest, font.textWidth(rowText(rowsV[r], r), 1));
+      // Row labels as tall as the row pitch allows
+      var pitch = Infinity;
+      for (r = 0; r < rowsN; r++) pitch = Math.min(pitch, band[r] - labelDia - 1);
+      var hr = Math.min(h, Math.max(pitch, 0));
+      left = widest * hr + pad;
+      for (r = 0; r < rowsN; r++) {
+        var t = rowText(rowsV[r], r), hh = hr;
+        if (!(hh > 0)) continue;
+        smallest = Math.min(smallest, hh);
+        labels = labels.concat(font.textStrokes(t, left - pad - font.textWidth(t, hh), rowY[r] + rowH[r] / 2 - hh / 2, hh));
+      }
+    }
+    for (var i = 0; i < cells.length; i++) {
+      var s = cells[i];
+      s.x = left + s.c * (cellW + gap); s.y = rowY[s.r]; s.w = cellW; s.h = rowH[s.r];
+      s.name = LETTERS.charAt(s.r) + (s.c + 1);
+    }
+    var width = left + p.cols.length * (cellW + gap) - gap;
+    if (mode !== 'off' && p.cols.length) {
+      var wc = 0;
+      for (var c = 0; c < p.cols.length; c++) wc = Math.max(wc, font.textWidth(colText(p.cols[c], c), 1));
+      var hc = Math.min(h, (cellW + gap - labelDia) / wc);
+      smallest = Math.min(smallest, hc);
+      var top = gridTop + pad;
+      for (c = 0; c < p.cols.length; c++) {
+        var tc = colText(p.cols[c], c);
+        labels = labels.concat(font.textStrokes(tc, left + c * (cellW + gap) + cellW / 2 - font.textWidth(tc, hc) / 2, top, hc));
+      }
+    }
+    // A label is legible when its strokes are well apart: about 3x the bit.
+    if (mode !== 'off' && isFinite(smallest) && smallest < 3 * labelDia) {
+      problems.push(mode === 'values'
+        ? 'The labels are too small for a ' + round(labelDia, 0.01) + ' mm bit: pick Letters, or a bigger Gap or Slot Length'
+        : 'The labels are too small for a ' + round(labelDia, 0.01) + ' mm bit: raise the Gap or Label Height');
+    }
+    // Everything, the labels' cut width too, right of and behind X0 Y0.
+    var minX = 0, minY = 0, maxX = width, maxY = gridTop;
+    labels.forEach(function (st) {
+      st.forEach(function (q) {
+        minX = Math.min(minX, q.x - labelDia / 2); minY = Math.min(minY, q.y - labelDia / 2);
+        maxX = Math.max(maxX, q.x + labelDia / 2); maxY = Math.max(maxY, q.y + labelDia / 2);
+      });
+    });
+    var dx = -minX, dy = -minY;
+    if (dx || dy) {
+      cells.forEach(function (q) { q.x += dx; q.y += dy; });
+      labels.forEach(function (st) { st.forEach(function (q) { q.x += dx; q.y += dy; }); });
+    }
+    return { cells: cells, labels: labels, labelDia: labelDia, labelH: isFinite(smallest) ? smallest : 0,
+      size: [round(maxX + dx, 0.001), round(maxY + dy, 0.001)], problems: problems, pocket: pocket };
+  }
+
+  // ----- G-code -----
+  function num(v) {
+    var s = (+v.toFixed(3)).toString();
+    return s === '-0' ? '0' : s;
+  }
+  // A comment: printable ASCII without the realtime characters ! ? ~ and
+  // without parentheses (comments can't nest), in a 79 character line.
+  function note(text) {
+    var t = String(text).replace(/[^\x20-\x7e]|[!?~()]/g, '').replace(/\s+/g, ' ').trim();
+    return ('(' + t).slice(0, 78) + ')';
+  }
+  function cellNote(s, test) {
+    var bits = [s.name + ':', Math.round(s.rpm) + ' RPM', 'F' + Math.round(s.feed)];
+    if (test === 'depth' || test === 'tools') bits.push('DOC ' + num(s.depth));
+    if (test === 'stepover') bits.push('stepover ' + s.stepoverPct + '%');
+    if (test === 'tools') bits.push('T' + (s.tool.number || '?'));
+    bits.push(num(+s.chip.toFixed(4)) + ' mm/tooth');
+    return note(bits.join(' '));
+  }
+
+  // The program. p: the layout's p, plus clearance (mm above Z0), lead (mm
+  // above Z0 where ramps start, default 0.5), rampAngle (deg), safeZCommand
+  // ($SAFEZ: ncSender 2.0.228 / Pro 2.0.326 on), safeZMm (machine Z for G53,
+  // or null), spindleDelay (s), toolChange (M6 for the one tool), imperial
+  // (G20 again at the end), labelDepth, labelFeed, labelPlunge, rapid
+  // (mm/min, for the time), lim { maxFeed, maxPlunge, maxRpm, minRpm },
+  // material, style. Returns { gcode, minutes, warnings, layout }.
+  function program(p) {
+    var L = layout(p), warnings = [], lines = [];
+    if (L.problems.length) return { gcode: '', minutes: 0, warnings: L.problems, layout: L, problem: L.problems[0] };
+    var lim = p.lim || {};
+    var clear = p.clearance > 0 ? p.clearance : 5, lead = p.lead > 0 ? Math.min(p.lead, clear) : Math.min(0.5, clear);
+    var tan = Math.tan(clamp(p.rampAngle || 3, 0.5, 45) * Math.PI / 180);
+    var rapid = p.rapid > 0 ? p.rapid : 3000;
+    var pos = { x: 0, y: 0, z: null }, minutes = 0;
+    var emit = function (s) { lines.push(s); };
+    var g0 = function (x, y, z) {
+      var w = [];
+      if (x != null) w.push('X' + num(x));
+      if (y != null) w.push('Y' + num(y));
+      if (z != null) w.push('Z' + num(z));
+      if (!w.length) return;
+      var nx = x != null ? x : pos.x, ny = y != null ? y : pos.y, nz = z != null ? z : pos.z;
+      minutes += Math.sqrt(Math.pow(nx - pos.x, 2) + Math.pow(ny - pos.y, 2) + Math.pow((nz || 0) - (pos.z || 0), 2)) / rapid;
+      pos = { x: nx, y: ny, z: nz };
+      emit('G0 ' + w.join(' '));
+    };
+    var lastF = null;
+    var g1 = function (x, y, z, f) {
+      var w = [];
+      if (x != null && Math.abs(x - pos.x) > 1e-9) w.push('X' + num(x));
+      if (y != null && Math.abs(y - pos.y) > 1e-9) w.push('Y' + num(y));
+      if (z != null && (pos.z == null || Math.abs(z - pos.z) > 1e-9)) w.push('Z' + num(z));
+      if (!w.length) return;
+      var nx = x != null ? x : pos.x, ny = y != null ? y : pos.y, nz = z != null ? z : pos.z;
+      minutes += Math.sqrt(Math.pow(nx - pos.x, 2) + Math.pow(ny - pos.y, 2) + Math.pow(nz - pos.z, 2)) / f;
+      pos = { x: nx, y: ny, z: nz };
+      var fr = Math.round(f);
+      if (fr !== lastF) { w.push('F' + fr); lastF = fr; }
+      emit('G1 ' + w.join(' '));
+    };
+    var safe = function (why) {
+      if (p.safeZCommand) emit('$SAFEZ ; ' + why);
+      else if (p.safeZMm != null && isFinite(p.safeZMm)) emit('G53 G0 Z' + num(p.safeZMm) + ' ; ' + why);
+      else emit('G53 G0 Z0 ; ' + why + ': machine Z0');
+      pos.z = null;
+    };
+    var hop = function () { g0(null, null, clear); };
+
+    // Machine limits: a cell asking for more is held to them, and said so.
+    var cells = L.cells.slice();
+    cells.forEach(function (s) {
+      if (lim.maxFeed > 0 && s.feed > lim.maxFeed) {
+        warnings.push(s.name + ': feed ' + Math.round(s.feed) + ' held to the machine max ' + Math.round(lim.maxFeed));
+        s.feed = lim.maxFeed;
+      }
+      if (lim.maxRpm > 0 && s.rpm > lim.maxRpm) {
+        warnings.push(s.name + ': ' + Math.round(s.rpm) + ' RPM held to the spindle max ' + Math.round(lim.maxRpm));
+        s.rpm = lim.maxRpm;
+      }
+      if (lim.minRpm > 0 && s.rpm < lim.minRpm) {
+        warnings.push(s.name + ': ' + Math.round(s.rpm) + ' RPM raised to the spindle min ' + Math.round(lim.minRpm));
+        s.rpm = lim.minRpm;
+      }
+      s.chip = s.feed / (s.rpm * s.flutes);
+      var fl = s.tool && s.tool.fluteLength;
+      if (fl > 0 && s.depth > fl) warnings.push(s.name + ': depth ' + num(s.depth) + ' is past the flutes (' + num(fl) + ')');
+      if (!(s.depth > 0)) warnings.push(s.name + ': no depth to cut');
+    });
+    var plungeOf = function (s) {
+      var pl = s.plunge > 0 ? s.plunge : s.feed * 0.3;
+      if (lim.maxPlunge > 0) pl = Math.min(pl, lim.maxPlunge);
+      return pl;
+    };
+
+    // ----- header -----
+    var T = TESTS[p.test];
+    emit(note('Feeds and Speeds Test: ' + T.name + ', ' + (p.material || 'material') + (p.style && p.style !== 'average' ? ', ' + p.style : '')));
+    if (p.test === 'tools') {
+      p.tools.forEach(function (t, i) {
+        emit(note('Row ' + LETTERS.charAt(i) + ': T' + (t.number || '?') + ', ' + num(t.dia) + ' mm, ' + t.flutes + (t.flutes === 1 ? ' flute' : ' flutes') + (t.name ? ', ' + t.name : '')));
+      });
+    } else {
+      // the name last: a long one is cut, not the size
+      emit(note('Tool: ' + (p.tool.number > 0 ? 'T' + p.tool.number + ', ' : '') + num(p.tool.dia) + ' mm, ' + p.tool.flutes + (p.tool.flutes === 1 ? ' flute' : ' flutes') + (p.tool.name ? ', ' + p.tool.name : '')));
+    }
+    emit(note('X0 Y0: front left of the test. Z0: top of the stock.'));
+    emit(note('Size: ' + num(L.size[0]) + ' x ' + num(L.size[1]) + ' mm. Rows A front, columns 1 left.'));
+    if (T.cell === 'slot') emit(note('Each cell: one slot, one pass, ramped in at ' + num(p.rampAngle || 3) + ' deg'));
+    else emit(note('Each cell: a pocket cleared in one pass, back and forth along X'));
+    cells.forEach(function (s) { emit(cellNote(s, p.test)); });
+    emit('');
+    emit('G21 ; mm');
+    emit('G90 G17 G94');
+    safe('Safe Z');
+
+    // ----- the cells: row by row, slowest feed first in each row -----
+    var spinning = null, toolNow = null;
+    var spindle = function (rpm) {
+      if (spinning === rpm) return;
+      emit('M3 S' + Math.round(rpm) + (spinning == null ? ' ; Spindle on' : ' ; Spindle speed'));
+      if (p.spindleDelay > 0) { emit('G4 P' + num(p.spindleDelay)); minutes += p.spindleDelay / 60; }
+      spinning = rpm;
+    };
+    var change = function (t) {
+      if (spinning != null) { safe('Safe Z'); emit('M5 ; Spindle off'); spinning = null; }
+      var name = String(t.name || '').replace(/[^\x20-\x7e]|[!?~()]/g, '').replace(/\s+/g, ' ').trim();
+      emit(('M6 T' + t.number + ' ; Tool change' + (name ? ': ' + name : '')).slice(0, 79).trim());
+      emit('G21 G90 ; mm and absolute again after it');
+      safe('Safe Z');
+      minutes += 0.5;
+      toolNow = t;
+    };
+    if (p.test !== 'tools' && p.toolChange && p.tool.number > 0) change(p.tool);
+
+    var order = cells.slice().sort(function (a, b) { return a.r - b.r || a.feed - b.feed || a.c - b.c; });
+    order.forEach(function (s) {
+      if (p.test === 'tools' && toolNow !== s.tool) {
+        if (!(s.tool.number > 0)) warnings.push('Row ' + LETTERS.charAt(s.r) + ': a tool with no number cannot be changed to');
+        else change(s.tool);
+      }
+      spindle(s.rpm);
+      emit(cellNote(s, p.test));
+      if (T.cell === 'slot') slot(s); else pocketCell(s);
+    });
+
+    function rampDown(xa, ya, xb, yb, depth, f, pl) {
+      // Back and forth between B and A, down at the ramp angle, to full
+      // depth; returns the end it stopped at ('A' or 'B'). The part of the
+      // last leg before it reached the depth isn't at full depth yet.
+      var len = Math.sqrt(Math.pow(xb - xa, 2) + Math.pow(yb - ya, 2));
+      g0(xb, yb, null);
+      g0(null, null, clear);
+      g0(null, null, lead);
+      var z = lead, atB = true, guard = 0;
+      var rf = Math.min(f, pl / Math.max(tan, 1e-6) * 1);
+      while (z > -depth + 1e-9 && guard++ < 1000) {
+        var drop = len * tan, tx = atB ? xa : xb, ty = atB ? ya : yb;
+        if (z - drop <= -depth) {
+          // Reaches the depth part way along this leg, then on at depth
+          var k = (z + depth) / drop;
+          var fx = (atB ? xb : xa) + (tx - (atB ? xb : xa)) * k, fy = (atB ? yb : ya) + (ty - (atB ? yb : ya)) * k;
+          g1(fx, fy, -depth, rf);
+          z = -depth;
+          g1(tx, ty, null, f);
+        } else {
+          z -= drop;
+          g1(tx, ty, z, rf);
+        }
+        atB = !atB;
+      }
+      return atB ? 'B' : 'A';
+    }
+    function slot(s) {
+      var r = s.dia / 2, yc = s.y + s.h / 2, xa = s.x + r, xe = s.x + s.w - r;
+      var run = (s.depth + lead) / tan, xb = Math.min(xe, xa + run);
+      // Stopped at B: the last leg (from A) reached the depth part way, so
+      // back to A at depth; then on to the end unless the ramp spanned it.
+      // Stopped at A: on to the end covers the rest.
+      if (rampDown(xa, yc, xb, yc, s.depth, s.feed, plungeOf(s)) === 'B') {
+        g1(xa, yc, null, s.feed);
+        if (xb < xe - 1e-9) g1(xe, yc, null, s.feed);
+      } else g1(xe, yc, null, s.feed);
+      hop();
+    }
+    function pocketCell(s) {
+      var r = s.dia / 2, x0 = s.x + r, x1 = s.x + s.w - r, y0 = s.y + r, y1 = s.y + s.h - r;
+      var step = s.dia * s.stepoverPct / 100, ys = [];
+      for (var yy = y0; yy < y1 - 1e-6; yy += step) ys.push(yy);
+      ys.push(y1);
+      var run = (s.depth + lead) / tan;
+      // From A the first row's pass covers what the ramp left.
+      if (rampDown(x0, y0, Math.min(x1, x0 + run), y0, s.depth, s.feed, plungeOf(s)) === 'B') g1(x0, y0, null, s.feed);
+      var atLeft = true;
+      for (var i = 0; i < ys.length; i++) {
+        if (i > 0) g1(null, ys[i], null, s.feed);
+        g1(atLeft ? x1 : x0, ys[i], null, s.feed);
+        atLeft = !atLeft;
+      }
+      hop();
+    }
+
+    // ----- labels, with the tool now in the spindle -----
+    if (L.labels.length) {
+      var lt = p.test === 'tools' ? toolNow || p.tools[p.tools.length - 1] : p.tool;
+      var ld = p.labelDepth > 0 ? p.labelDepth : 0.3;
+      var lf = p.labelFeed > 0 ? p.labelFeed : (lt.feed || p.feed || 1000);
+      var lp = p.labelPlunge > 0 ? p.labelPlunge : lf * 0.3;
+      if (lim.maxFeed > 0) lf = Math.min(lf, lim.maxFeed);
+      if (lim.maxPlunge > 0) lp = Math.min(lp, lim.maxPlunge);
+      if (spinning == null) spindle(lt.rpm || p.rpm);
+      emit(note('Labels: ' + num(ld) + ' mm deep, F' + Math.round(lf)));
+      L.labels.forEach(function (st) {
+        g0(st[0].x, st[0].y, null);
+        g0(null, null, clear);
+        g0(null, null, lead);
+        g1(null, null, -ld, lp);
+        for (var i = 1; i < st.length; i++) g1(st[i].x, st[i].y, null, lf);
+        hop();
+      });
+    }
+
+    safe('Safe Z');
+    if (spinning != null) emit('M5 ; Spindle off');
+    if (p.imperial) emit('G20 ; Back to inches');
+    emit('M30');
+    var gcode = lines.join('\n') + '\n';
+    return { gcode: gcode, minutes: minutes, warnings: warnings, layout: L };
+  }
+
+  return {
+    TESTS: TESTS, LETTERS: LETTERS, MAX_ROWS: MAX_ROWS, MAX_COLS: MAX_COLS,
+    spread: spread, stepFor: stepFor, round: round, defaults: defaults, refine: refine,
+    settings: settings, layout: layout, program: program, note: note
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
+/* END lib/feeds-test.cjs */
+
+(function () {
+  var FALLBACK_PORT = __SERVER_PORT__;
+  var BASE_URL = window.ncSender && typeof window.ncSender.getApiBaseUrl === 'function' ? window.ncSender.getApiBaseUrl(FALLBACK_PORT) : '';
+  var PLUGIN = 'com.tmuka.feeds-test';
+  var ROOT = document.getElementById('ft-root');
+  var $ = function (id) { return document.getElementById(id); };
+  var U = window.NcUnitInput, FEEDS = window.NcFeeds;
+  var MM = 25.4;
+
+  var DEFAULTS = {
+    test: 'speeds', toolNo: '', dia: 6.35, flutes: 2, material: 'mdf', style: 'average',
+    grids: {}, held: {}, toolsList: [], slotLength: 40, pocketSize: 25, gap: 6, clearance: 5,
+    labels: 'letters', labelH: null, labelDepth: 0.3, spindleDelay: 4, saveFiles: false
+  };
+  var state = {
+    v: JSON.parse(JSON.stringify(DEFAULTS)), results: [], imperial: false, atc: false, toolById: false,
+    tools: [], lim: {}, rapid: 3000, safeZ: null, safeZCommand: false, picked: null, last: null, base: null
+  };
+
+  // ----- units -----
+  var lenOut = function (mm) { return state.imperial ? +(mm / MM).toFixed(4) : +(+mm).toFixed(3); };
+  var feedOut = function (mm) { return state.imperial ? +(mm / MM).toFixed(1) : Math.round(mm); };
+  // A field still showing what it was given keeps the exact value, so an
+  // inch machine's 5 mm doesn't come back as 5.001 (0.1969 in).
+  var shown = function (el, mm) { el.dataset.mm = mm; el.dataset.shown = el.value; };
+  var kept = function (el) { return el.dataset.shown != null && el.value === el.dataset.shown && el.dataset.mm !== '' ? +el.dataset.mm : null; };
+  var lenIn = function (el) { var k = kept(el); if (k != null) return k; var v = U.parseUnitValue(el.value, state.imperial, 'length'); return v == null ? NaN : state.imperial ? v * MM : v; };
+  var feedIn = function (el) { var k = kept(el); if (k != null) return k; var v = U.parseUnitValue(el.value, state.imperial, 'feed'); return v == null ? NaN : state.imperial ? v * MM : v; };
+  var setLen = function (el, mm) { el.value = lenText(mm); shown(el, mm); };
+  var setFeed = function (el, mm) { el.value = feedText(mm); shown(el, mm); };
+  var numIn = function (el) { var v = parseFloat(String(el.value).replace(',', '.')); return isFinite(v) ? v : NaN; };
+  var lenText = function (mm) { return String(lenOut(mm)); };
+  var feedText = function (mm) { return String(feedOut(mm)); };
+  var uLen = function () { return state.imperial ? 'in' : 'mm'; };
+  var uFeed = function () { return state.imperial ? 'in/min' : 'mm/min'; };
+
+  // ----- tools -----
+  function toolNo(t) { return state.toolById ? t.toolId : t.toolNumber; }
+  function toolByNo(n) { return state.tools.filter(function (t) { return n !== '' && n != null && String(toolNo(t)) === String(n); })[0] || null; }
+  function flutesFromText(text) {
+    var t = String(text || '').toLowerCase();
+    if (/\b(o|0|zero|single|one)[\s-]*flutes?\b/.test(t)) return 1;
+    var m = /\b([1-4])[\s-]*(?:flutes?|fl)\b/.exec(t) || /\b([1-4])f\b/.exec(t);
+    if (m) return +m[1];
+    var w = /\b(two|double|three|four)[\s-]*flutes?\b/.exec(t);
+    return w ? { two: 2, double: 2, three: 3, four: 4 }[w[1]] : null;
+  }
+  function flutesOf(t) {
+    var m = t.metadata && t.metadata.flutes;
+    return m > 0 ? Math.min(8, Math.round(m)) : flutesFromText((t.name || '') + ' ' + ((t.metadata && t.metadata.notes) || '')) || 2;
+  }
+  // Cutters only: no probes, pens, drag knives or lasers.
+  function isCutter(t) { return !/probe|pen|knife|laser/i.test(t.type || '') && !/laser|\bpen\b|drag knife/i.test(t.name || '') && t.diameter > 0; }
+  function toolLabel(t) { var n = String(t.name || ''); return 'T' + toolNo(t) + ' ' + (n.length > 34 ? n.slice(0, 33) + '\u2026' : n); }
+
+  // ----- starting feeds -----
+  function limits() { return { maxFeed: state.lim.maxFeed, maxPlunge: state.lim.maxPlunge, maxRpm: state.lim.maxRpm, minRpm: state.lim.minRpm }; }
+  function startFor(dia, flutes, fluteLength) {
+    var f = FEEDS.startingFeeds(dia, flutes, state.v.material, limits(), state.v.style, fluteLength > 0 ? { fluteMm: fluteLength } : undefined);
+    return { rpm: f.rpm, feed: f.feedMm, plunge: f.plungeMm, depth: f.stepMm, stepoverPct: f.stepoverPct, chip: f.chipMm, raw: f };
+  }
+  function oneTool() {
+    var t = toolByNo(state.v.toolNo);
+    return { dia: state.v.dia, flutes: state.v.flutes, number: t ? toolNo(t) : 0, name: t ? t.name : '',
+      fluteLength: t && t.dimensions && t.dimensions.flute_length > 0 ? t.dimensions.flute_length : 0 };
+  }
+  function toolsForTest() {
+    return state.v.toolsList.map(toolByNo).filter(Boolean).slice(0, 12).map(function (t) {
+      var fl = t.dimensions && t.dimensions.flute_length > 0 ? t.dimensions.flute_length : 0;
+      var s = startFor(t.diameter, flutesOf(t), fl);
+      return { dia: t.diameter, flutes: flutesOf(t), number: toolNo(t), name: t.name, fluteLength: fl,
+        rpm: s.rpm, feed: s.feed, plunge: s.plunge, depth: s.depth, chip: s.chip };
+    });
+  }
+
+  // The grid of the open test, from its saved settings or around the start.
+  var ROW_KIND = { speeds: 'rpm', depth: 'depth', stepover: 'stepover' };
+  function gridOf(test) {
+    if (!state.v.grids[test]) state.v.grids[test] = FeedsTest.defaults(test, state.base, limits());
+    return state.v.grids[test];
+  }
+  function heldOf() {
+    var b = state.base, h = state.v.held;
+    return { rpm: h.rpm > 0 ? h.rpm : b.rpm, depth: h.depth > 0 ? h.depth : b.depth,
+      stepoverPct: h.stepoverPct > 0 ? h.stepoverPct : b.stepoverPct, plunge: h.plunge > 0 ? h.plunge : b.plunge };
+  }
+  // Tool, material or style changed: the grids and held values start again
+  // from the new starting feeds (as QuickCut fills them in).
+  function restart() {
+    state.base = startFor(state.v.dia, state.v.flutes, oneTool().fluteLength);
+    state.v.grids = {}; state.v.held = {}; state.picked = null;
+  }
+
+  // ----- the form -----
+  function fillForm() {
+    var v = state.v, test = v.test, g = gridOf(test), h = heldOf();
+    [].forEach.call($('ft-test').children, function (b) { b.classList.toggle('on', b.dataset.v === test); });
+    [].forEach.call($('ft-labels').children, function (b) { b.classList.toggle('on', b.dataset.v === v.labels); });
+    $('ft-test-about').textContent = FeedsTest.TESTS[test].about;
+    $('ft-tool').value = v.toolNo || '';
+    setLen($('ft-dia'), v.dia); $('ft-flutes').value = String(v.flutes);
+    $('ft-material').value = v.material; $('ft-style').value = v.style;
+    var tools = test === 'tools';
+    $('ft-tool-card').hidden = tools; $('ft-tools-card').hidden = !tools; $('ft-rows-block').hidden = tools;
+    var kind = ROW_KIND[test];
+    $('ft-rname').textContent = { rpm: 'Spindle RPM', depth: 'Depth of Cut', stepover: 'Stepover %' }[kind] || '';
+    if (kind) {
+      if (kind === 'depth') { setLen($('ft-rFrom'), g.rFrom); setLen($('ft-rTo'), g.rTo); }
+      else { $('ft-rFrom').value = String(g.rFrom); $('ft-rTo').value = String(g.rTo); delete $('ft-rFrom').dataset.shown; delete $('ft-rTo').dataset.shown; }
+      $('ft-rows').value = String(g.rows);
+      ['ft-rFrom', 'ft-rTo'].forEach(function (id) {
+        var el = $(id);
+        if (kind === 'depth') { el.setAttribute('data-unit', 'length'); el.removeAttribute('data-step'); }
+        else { el.removeAttribute('data-unit'); el.setAttribute('data-step', kind === 'rpm' ? '500' : '5'); }
+      });
+    }
+    $('ft-cname').textContent = tools ? 'Feed %' : 'Feed (' + uFeed() + ')';
+    ['ft-cFrom', 'ft-cTo'].forEach(function (id) {
+      var el = $(id);
+      if (tools) { el.removeAttribute('data-unit'); el.setAttribute('data-step', '5'); }
+      else { el.setAttribute('data-unit', 'feed'); el.removeAttribute('data-step'); }
+    });
+    if (tools) { $('ft-cFrom').value = String(g.cFrom); $('ft-cTo').value = String(g.cTo); delete $('ft-cFrom').dataset.shown; delete $('ft-cTo').dataset.shown; }
+    else { setFeed($('ft-cFrom'), g.cFrom); setFeed($('ft-cTo'), g.cTo); }
+    $('ft-cols').value = String(g.cols);
+    // What the test holds while it varies the rest
+    var heldShown = { speeds: ['depth', 'plunge'], depth: ['rpm', 'plunge'], stepover: ['rpm', 'depth', 'plunge'], tools: [] }[test];
+    [].forEach.call($('ft-held').children, function (f) { f.hidden = heldShown.indexOf(f.dataset.held) < 0; });
+    $('ft-held').hidden = !heldShown.length;
+    $('ft-held').className = 'ft-row' + (heldShown.length === 2 ? ' ft-row-2' : '');
+    $('ft-rpm').value = String(Math.round(h.rpm)); setLen($('ft-depth'), h.depth);
+    $('ft-stepover').value = String(h.stepoverPct); setFeed($('ft-plunge'), h.plunge);
+    var pocket = FeedsTest.TESTS[test].cell === 'pocket';
+    $('ft-len-name').textContent = pocket ? 'Pocket Size' : 'Slot Length';
+    setLen($('ft-len'), pocket ? v.pocketSize : v.slotLength);
+    setLen($('ft-gap'), v.gap); setLen($('ft-clear'), v.clearance);
+    if (v.labelH > 0) setLen($('ft-labelH'), v.labelH); else { $('ft-labelH').value = ''; shown($('ft-labelH'), ''); }
+    setLen($('ft-labelD'), v.labelDepth); $('ft-delay').value = String(v.spindleDelay);
+    $('ft-label-fields').querySelectorAll('input')[0].disabled = v.labels === 'off';
+    $('ft-labelD').disabled = v.labels === 'off';
+    $('ft-savefiles').checked = !!v.saveFiles;
+    [].forEach.call(ROOT.querySelectorAll('.ft-u'), function (s) { s.textContent = '(' + (s.dataset.u === 'feed' ? uFeed() : uLen()) + ')'; });
+    fillToolsList();
+    if (state.steppers) state.steppers.refresh();
+  }
+  function fillStart() {
+    var b = state.base, tools = state.v.test === 'tools';
+    var cells = tools ? [] : [
+      [String(b.rpm), 'RPM'], [feedText(b.feed), 'Feed ' + uFeed()], [lenText(b.depth), 'Depth ' + uLen()],
+      [chipText(b.chip).split(' ')[0], 'Chip ' + uLen() + '/tooth']
+    ];
+    $('ft-start').innerHTML = cells.map(function (c) { return '<div class="ft-stat"><b>' + c[0] + '</b><span>' + c[1] + '</span></div>'; }).join('');
+    $('ft-start').hidden = tools;
+    var why = [];
+    if (b.raw.capped) why.push('held to the machine’s max feed');
+    if (b.raw.rpmLowered) why.push('the spindle slowed to keep the chip');
+    $('ft-start-note').textContent = tools ? 'Each tool starts at its own feeds for ' + matName() + '.'
+      : 'The starting feeds for this bit in ' + matName() + (why.length ? ' (' + why.join(', ') + ')' : '') + '. The grid goes either side of them.';
+    $('ft-sub').textContent = tools ? 'Compare bits in ' + matName() : (oneTool().name ? 'T' + oneTool().number + ' ' + oneTool().name : lenText(state.v.dia) + ' ' + uLen() + ' bit, ' + state.v.flutes + ' flutes') + ' in ' + matName();
+  }
+  function matName() { var m = FEEDS.MATERIALS[state.v.material]; return m ? m.name : state.v.material; }
+  function fillToolsList() {
+    var box = $('ft-tools'), cutters = state.tools.filter(isCutter);
+    if (!cutters.length) { box.innerHTML = '<p class="ft-hint">No tools in ncSender’s Tool Library: add the bits to compare there first.</p>'; $('ft-tools-count').textContent = ''; return; }
+    box.innerHTML = cutters.map(function (t) {
+      var n = String(toolNo(t)), on = state.v.toolsList.indexOf(n) >= 0;
+      var no = toolNo(t) == null || toolNo(t) === '';
+      return '<label class="ft-check" title="' + esc(t.name) + '"><span>' + esc(toolLabel(t)) + ' · ' + lenText(t.diameter) + ' ' + uLen() + ' · ' + flutesOf(t) + ' fl</span>'
+        + '<input type="checkbox" data-tool="' + esc(n) + '"' + (on ? ' checked' : '') + (no ? ' disabled' : '') + '></label>';
+    }).join('');
+    $('ft-tools-count').textContent = state.v.toolsList.length + ' picked';
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // Reads the fields back into state.v; returns the first problem or null.
+  function readForm() {
+    var v = state.v, test = v.test, g = gridOf(test), kind = ROW_KIND[test], bad = null;
+    var mark = function (el, ok) { el.classList.toggle('ft-error', !ok); el.setAttribute('aria-invalid', ok ? 'false' : 'true'); if (!ok && !bad) bad = el; return ok; };
+    var dia = lenIn($('ft-dia')), fl = numIn($('ft-flutes'));
+    if (test !== 'tools') {
+      if (mark($('ft-dia'), dia > 0.1 && dia < 100)) v.dia = dia;
+      if (mark($('ft-flutes'), fl >= 1 && fl <= 8 && Math.round(fl) === fl)) v.flutes = fl;
+    }
+    if (kind) {
+      var rf = kind === 'depth' ? lenIn($('ft-rFrom')) : numIn($('ft-rFrom'));
+      var rt = kind === 'depth' ? lenIn($('ft-rTo')) : numIn($('ft-rTo'));
+      var rn = numIn($('ft-rows'));
+      var rMax = kind === 'stepover' ? 100 : kind === 'rpm' ? 100000 : 100;
+      if (mark($('ft-rFrom'), rf > 0 && rf <= rMax)) g.rFrom = rf;
+      if (mark($('ft-rTo'), rt > 0 && rt <= rMax)) g.rTo = rt;
+      if (mark($('ft-rows'), rn >= 1 && rn <= 12 && Math.round(rn) === rn)) g.rows = rn;
+    }
+    var cf = test === 'tools' ? numIn($('ft-cFrom')) : feedIn($('ft-cFrom'));
+    var ct = test === 'tools' ? numIn($('ft-cTo')) : feedIn($('ft-cTo'));
+    var cn = numIn($('ft-cols'));
+    if (mark($('ft-cFrom'), cf > 0 && (test !== 'tools' || cf <= 300))) g.cFrom = cf;
+    if (mark($('ft-cTo'), ct > 0 && (test !== 'tools' || ct <= 300))) g.cTo = ct;
+    if (mark($('ft-cols'), cn >= 1 && cn <= 12 && Math.round(cn) === cn)) g.cols = cn;
+    var held = { speeds: ['depth', 'plunge'], depth: ['rpm', 'plunge'], stepover: ['rpm', 'depth', 'plunge'], tools: [] }[test];
+    if (held.indexOf('rpm') >= 0) { var r = numIn($('ft-rpm')); if (mark($('ft-rpm'), r > 0 && r <= 100000)) v.held.rpm = r; }
+    if (held.indexOf('depth') >= 0) { var d = lenIn($('ft-depth')); if (mark($('ft-depth'), d > 0 && d < 100)) v.held.depth = d; }
+    if (held.indexOf('stepover') >= 0) { var s = numIn($('ft-stepover')); if (mark($('ft-stepover'), s >= 1 && s <= 100)) v.held.stepoverPct = s; }
+    if (held.indexOf('plunge') >= 0) { var pl = feedIn($('ft-plunge')); if (mark($('ft-plunge'), pl > 0)) v.held.plunge = pl; }
+    var pocket = FeedsTest.TESTS[test].cell === 'pocket', len = lenIn($('ft-len'));
+    if (mark($('ft-len'), len > 0 && len < 2000)) { if (pocket) v.pocketSize = len; else v.slotLength = len; }
+    var gap = lenIn($('ft-gap')), clr = lenIn($('ft-clear'));
+    if (mark($('ft-gap'), gap >= 1 && gap < 500)) v.gap = gap;
+    if (mark($('ft-clear'), clr >= 1 && clr <= 50)) v.clearance = clr;
+    var lh = String($('ft-labelH').value).trim() === '' ? null : lenIn($('ft-labelH'));
+    if (mark($('ft-labelH'), lh == null || (lh > 0 && lh < 200))) v.labelH = lh;
+    var ld = lenIn($('ft-labelD'));
+    if (mark($('ft-labelD'), ld > 0 && ld <= 5)) v.labelDepth = ld;
+    var dl = numIn($('ft-delay'));
+    if (mark($('ft-delay'), dl >= 0 && dl <= 60)) v.spindleDelay = dl;
+    return bad;
+  }
+
+  // The program's parameters from the form.
+  function params() {
+    var v = state.v, test = v.test, g = gridOf(test), h = heldOf(), kind = ROW_KIND[test];
+    var st = function (k, a, b) { return FeedsTest.stepFor(k, a, b); };
+    var rows = kind ? FeedsTest.spread(g.rFrom, g.rTo, g.rows, kind === 'depth' ? (state.imperial ? 0.0254 : 0.05) : st(kind, g.rFrom, g.rTo)) : [];
+    var cols = test === 'tools' ? FeedsTest.spread(g.cFrom, g.cTo, g.cols, 1)
+      : FeedsTest.spread(g.cFrom, g.cTo, g.cols, state.imperial ? MM : st('feed', g.cFrom, g.cTo));
+    var t = oneTool();
+    t.rpm = h.rpm; t.feed = state.base.feed; t.depth = h.depth; t.plunge = h.plunge;
+    var mat = FEEDS.MATERIALS[v.material] || FEEDS.MATERIALS.mdf;
+    return {
+      test: test, rows: rows, cols: cols, tool: t, tools: test === 'tools' ? toolsForTest() : [],
+      rpm: h.rpm, feed: state.base.feed, plunge: h.plunge, depth: h.depth, stepoverPct: h.stepoverPct,
+      slotLength: v.slotLength, pocketSize: v.pocketSize, gap: v.gap, labels: v.labels, labelH: v.labelH,
+      rowText: function (val) { return kind === 'depth' ? String(lenOut(val)) : test === 'tools' ? 'T' + val.number : String(val); },
+      colText: function (val) { return test === 'tools' ? val + '%' : String(feedOut(val)); },
+      clearance: v.clearance, rampAngle: mat.ramp, safeZCommand: state.safeZCommand, safeZMm: state.safeZ,
+      spindleDelay: v.spindleDelay, toolChange: state.atc, imperial: state.imperial, labelDepth: v.labelDepth,
+      rapid: state.rapid, lim: limits(), material: matName(), style: v.style
+    };
+  }
+
+  // ----- preview -----
+  function chipColor(cell) {
+    var target = state.v.test === 'tools' ? (cell.tool.chip || cell.chip) : state.base.chip;
+    var k = target > 0 ? cell.chip / target : 1;
+    return k < 0.7 ? 'var(--ft-thin)' : k <= 1.3 ? 'var(--ft-good)' : k <= 1.8 ? 'var(--ft-heavy)' : 'var(--ft-bad)';
+  }
+  function draw() {
+    var svg = $('ft-svg'), r = state.last, L = r && r.layout;
+    if (!L || !L.cells.length) { svg.innerHTML = ''; return; }
+    var W = L.size[0], H = L.size[1], m = Math.max(W, H) * 0.04;
+    svg.setAttribute('viewBox', [-m, -m, W + 2 * m, H + 2 * m].map(function (x) { return +x.toFixed(2); }).join(' '));
+    var y = function (v) { return H - v; }, out = [];
+    out.push('<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="var(--ft-stock)" stroke="var(--ft-edge)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>');
+    L.cells.forEach(function (c, i) {
+      var sel = state.picked === i;
+      out.push('<rect class="ft-cell' + (sel ? ' sel' : '') + '" data-i="' + i + '" x="' + c.x + '" y="' + (y(c.y + c.h)) + '" width="' + c.w + '" height="' + c.h + '" rx="' + Math.min(c.h, c.w) / 2 * (L.pocket ? 0.1 : 1) + '" fill="' + chipColor(c) + '"><title>' + esc(cellText(c)) + '</title></rect>');
+      var fs = Math.min(c.h * 0.7, c.w / 3.2);
+      out.push('<text class="ft-cell-text" x="' + (c.x + c.w / 2) + '" y="' + (y(c.y + c.h / 2) + fs * 0.35) + '" font-size="' + fs.toFixed(2) + '" text-anchor="middle">' + c.name + '</text>');
+    });
+    var sw = Math.max(L.labelDia, W / 400);
+    L.labels.forEach(function (st) {
+      out.push('<polyline class="ft-label" stroke-width="' + sw + '" points="' + st.map(function (q) { return q.x.toFixed(2) + ',' + y(q.y).toFixed(2); }).join(' ') + '"/>');
+    });
+    // X0 Y0
+    var o = Math.max(W, H) * 0.05;
+    out.push('<path d="M0 ' + H + 'h' + o + 'M0 ' + H + 'v' + (-o) + '" stroke="var(--ft-bad)" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/>');
+    out.push('<circle cx="0" cy="' + H + '" r="' + (o / 6) + '" fill="var(--ft-bad)"/>');
+    svg.innerHTML = out.join('');
+    $('ft-size').textContent = lenText(W) + ' x ' + lenText(H) + ' ' + uLen() + ', X0 Y0 front left';
+  }
+  function cellText(c) {
+    var s = c.name + ': ' + Math.round(c.rpm) + ' RPM, ' + feedText(c.feed) + ' ' + uFeed() + ', chip ' + chipText(c.chip);
+    if (state.v.test !== 'speeds') s += ', depth ' + lenText(c.depth);
+    if (state.v.test === 'stepover') s += ', stepover ' + c.stepoverPct + '%';
+    if (state.v.test === 'tools') s = 'T' + c.tool.number + ' ' + s;
+    return s;
+  }
+  function chipText(mm) { return state.imperial ? (mm / MM).toFixed(4) + ' in' : mm.toFixed(3) + ' mm'; }
+  function fillPicked() {
+    var L = state.last && state.last.layout, c = L && state.picked != null ? L.cells[state.picked] : null;
+    $('ft-refine').disabled = $('ft-save').disabled = !c;
+    $('ft-picked-name').textContent = c ? c.name + (state.v.test === 'tools' ? ' · T' + c.tool.number : '') : 'none yet';
+    var stats = c ? [[String(Math.round(c.rpm)), 'RPM'], [feedText(c.feed), 'Feed ' + uFeed()], [lenText(c.depth), 'Depth ' + uLen()], [chipText(c.chip).split(' ')[0], 'Chip ' + uLen() + '/tooth']] : [];
+    if (c && state.v.test === 'stepover') stats[2] = [c.stepoverPct + '%', 'Stepover'];
+    $('ft-picked').innerHTML = stats.map(function (s) { return '<div class="ft-stat"><b>' + s[0] + '</b><span>' + s[1] + '</span></div>'; }).join('');
+  }
+  function fillResults() {
+    var box = $('ft-results'), list = state.results;
+    $('ft-results-count').textContent = list.length ? list.length + '' : '';
+    if (!list.length) { box.innerHTML = '<p class="ft-hint">None yet: pick the best cell after a test and Save Result.</p>'; return; }
+    box.innerHTML = list.map(function (x, i) {
+      return '<div class="ft-result"><div><b>' + esc(x.material) + '</b> · ' + esc(x.tool) + '<br><span class="ft-mono">' + Math.round(x.rpm) + ' RPM · '
+        + feedText(x.feed) + ' ' + uFeed() + ' · DOC ' + lenText(x.depth) + (x.stepoverPct ? ' · ' + x.stepoverPct + '%' : '') + ' · ' + chipText(x.chip) + '</span>'
+        + (x.note ? '<br>' + esc(x.note) : '') + ' <span class="ft-hint">' + esc(x.date) + '</span></div>'
+        + '<button type="button" class="ft-btn ft-btn-quiet ft-btn-small" data-del="' + i + '" aria-label="Delete this result">Delete</button></div>';
+    }).join('');
+  }
+
+  // ----- update -----
+  function update() {
+    var bad = readForm();
+    fillStart();
+    var note = $('ft-run-note');
+    if (state.v.test === 'tools' && !toolsForTest().length) {
+      state.last = null; draw(); fillPicked();
+      note.className = 'ft-note ft-bad'; note.textContent = 'Pick the tools to compare.';
+      $('ft-generate').disabled = true; return;
+    }
+    if (bad) { note.className = 'ft-note ft-bad'; note.textContent = 'Check ' + labelOf(bad) + '.'; $('ft-generate').disabled = true; return; }
+    var r = FeedsTest.program(params());
+    state.last = r;
+    if (state.picked != null && (!r.layout.cells[state.picked])) state.picked = null;
+    draw(); fillPicked();
+    if (r.problem) { note.className = 'ft-note ft-bad'; note.textContent = r.problem + '.'; $('ft-generate').disabled = true; return; }
+    $('ft-generate').disabled = false;
+    var n = r.layout.cells.length, min = Math.max(1, Math.round(r.minutes));
+    var text = n + ' cells, about ' + min + ' min. Clamp a scrap at least ' + lenText(r.layout.size[0]) + ' x ' + lenText(r.layout.size[1]) + ' ' + uLen() + ' and set X0 Y0 at its front left, Z0 on top.';
+    if (state.v.test === 'tools' && !state.atc) text += ' ncSender pauses at each tool change.';
+    if (r.warnings.length) { note.className = 'ft-note ft-warn'; note.textContent = r.warnings[0] + (r.warnings.length > 1 ? ' (+' + (r.warnings.length - 1) + ' more). ' : '. ') + text; }
+    else { note.className = 'ft-note'; note.textContent = text; }
+  }
+  function labelOf(el) { var f = el.closest('.ft-field'), l = f && f.querySelector('label'); return l ? l.textContent.replace(/\s*\(.*\)\s*$/, '').trim() : 'the fields'; }
+
+  var saveTimer = null;
+  function persist() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      fetch(BASE_URL + '/api/plugins/' + PLUGIN + '/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: state.v, results: state.results }) }).catch(function () {});
+    }, 300);
+  }
+
+  // ----- actions -----
+  function pickCell(i) { state.picked = i; draw(); fillPicked(); }
+  function refine() {
+    var L = state.last && state.last.layout, c = L && L.cells[state.picked];
+    if (!c) return;
+    var test = state.v.test, g = gridOf(test);
+    if (test === 'tools') {
+      // The best tool: a Speeds round with it alone, around the picked feed.
+      state.v.test = 'speeds'; state.v.toolNo = String(c.tool.number); state.v.dia = c.tool.dia; state.v.flutes = c.tool.flutes;
+      restart();
+      state.v.held.depth = c.depth;
+      var gs = gridOf('speeds');
+      var nn = FeedsTest.refine('speeds', { rFrom: c.rpm * 0.85, rTo: c.rpm * 1.15, rows: 3, cFrom: gs.cFrom, cTo: gs.cTo, cols: g.cols }, { row: c.rpm, col: c.feed }, limits());
+      state.v.grids.speeds = nn;
+    } else {
+      var row = test === 'speeds' ? c.rpm : test === 'depth' ? c.depth : c.stepoverPct;
+      state.v.grids[test] = FeedsTest.refine(test, g, { row: row, col: c.feed }, limits());
+      // The rest held at the picked cell's
+      if (test !== 'speeds') state.v.held.rpm = c.rpm;
+      if (test !== 'depth') state.v.held.depth = c.depth;
+    }
+    state.picked = null;
+    fillForm(); update(); persist();
+  }
+  function saveResult() {
+    var L = state.last && state.last.layout, c = L && L.cells[state.picked];
+    if (!c) return;
+    var t = state.v.test === 'tools' ? c.tool : oneTool();
+    var name = t.number > 0 ? 'T' + t.number + ' ' + (t.name || '') : lenText(c.dia) + ' ' + uLen() + ' ' + c.flutes + ' flute';
+    var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    state.results.unshift({
+      material: matName(), tool: name.slice(0, 60), dia: c.dia, flutes: c.flutes, rpm: Math.round(c.rpm), feed: Math.round(c.feed),
+      plunge: Math.round(c.plunge || 0), depth: c.depth, stepoverPct: state.v.test === 'stepover' ? c.stepoverPct : null, chip: c.chip,
+      note: String($('ft-note-in').value || '').slice(0, 80), date: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+    });
+    state.results = state.results.slice(0, 100);
+    $('ft-note-in').value = '';
+    fillResults(); persist();
+  }
+  async function generate() {
+    var btn = $('ft-generate');
+    update();
+    if (btn.disabled || !state.last || !state.last.gcode) return;
+    var v = state.v, t = oneTool();
+    var name = 'FeedsTest-' + v.test + '-' + v.material + '-' + (v.test === 'tools' ? toolsForTest().map(function (x) { return 'T' + x.number; }).join('') : (t.number > 0 ? 'T' + t.number : lenText(v.dia) + uLen())) + '.nc';
+    name = name.replace(/[^A-Za-z0-9._-]/g, '');
+    btn.disabled = true; btn.textContent = 'Loading…';
+    try {
+      if (v.saveFiles) {
+        var sv = await fetch(BASE_URL + '/api/gcode-files/file/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: 'FeedsTest/' + name, content: state.last.gcode }) });
+        if (!sv.ok) throw new Error('saving to File Manager failed (' + sv.status + ')');
+      }
+      var r = await fetch(BASE_URL + '/api/gcode-files/load-temp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: name, content: state.last.gcode }) });
+      if (!r.ok) throw new Error('ncSender answered ' + r.status);
+      persist();
+      setTimeout(function () { window.postMessage({ type: 'close-plugin-dialog' }, '*'); }, 100);
+    } catch (err) {
+      alert('Feeds & Speeds Test: loading the program failed: ' + err.message);
+    } finally { btn.disabled = false; btn.textContent = 'Generate'; }
+  }
+
+  // ----- machine info, read only -----
+  function readJson(path) { return fetch(BASE_URL + path).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }); }
+  // ncSender 2.0.228 and Pro 2.0.326 run $SAFEZ (as QuickCut checks it).
+  function safeZVersionOk(edition, version) {
+    var s = String(version || '');
+    if (s === 'dev' || /-dev\b/.test(s)) return true;
+    var m = /^v?(\d+)\.(\d+)\.(\d+)(-.*)?$/.exec(s.trim());
+    if (!m) return false;
+    var min = edition === 'pro' ? [2, 0, 326] : [2, 0, 228];
+    for (var i = 0; i < 3; i++) { var d = Number(m[i + 1]) - min[i]; if (d) return d > 0; }
+    return !m[4];
+  }
+  function readMachine() {
+    var tasks = [
+      readJson('/api/settings').then(function (s) {
+        state.imperial = (s.unitsPreference || 'metric') === 'imperial';
+        state.atc = !!(s.tool && s.tool.source && s.tool.count > 0);
+        state.toolById = !!(s.tool && s.tool.numbering === 'toolId');
+        var sz = s.safeZHeight; state.safeZ = sz == null || sz === '' || !isFinite(Number(sz)) ? null : Number(sz);
+      }).catch(function () {}),
+      readJson('/api/firmware').then(function (fw) {
+        var S = (fw && fw.settings) || {}, n = function (k) { return S[k] ? parseFloat(S[k].value) : NaN; };
+        if (n('110') > 0 && n('111') > 0) { state.lim.maxFeed = Math.min(n('110'), n('111')); state.rapid = state.lim.maxFeed; }
+        if (n('112') > 0) state.lim.maxPlunge = n('112');
+        if (n('30') > 0) state.lim.maxRpm = n('30');
+        if (n('31') > 0) state.lim.minRpm = n('31');
+      }).catch(function () {}),
+      readJson('/api/tools').then(function (t) {
+        var list = Array.isArray(t) ? t : (t && t.tools) || [];
+        state.tools = list.filter(function (x) { return x && !/probe/i.test(x.type || ''); });
+      }).catch(function () {}),
+      Promise.race([
+        Promise.all([readJson('/api/app-info'), readJson('/api/updates/check')]).then(function (r) {
+          state.safeZCommand = safeZVersionOk(r[0] && r[0].edition, r[1] && r[1].currentVersion);
+        }).catch(function () {}),
+        new Promise(function (res) { setTimeout(res, 5000); })
+      ]),
+      readJson('/api/plugins/' + PLUGIN + '/settings').then(function (s) {
+        state.fresh = !(s && s.v && typeof s.v === 'object');
+        if (s && s.v && typeof s.v === 'object') {
+          var v = JSON.parse(JSON.stringify(DEFAULTS));
+          Object.keys(v).forEach(function (k) { if (s.v[k] !== undefined && s.v[k] !== null) v[k] = s.v[k]; });
+          v.labelH = s.v.labelH > 0 ? s.v.labelH : null;
+          if (!FeedsTest.TESTS[v.test]) v.test = 'speeds';
+          state.v = v;
+        }
+        if (s && Array.isArray(s.results)) state.results = s.results;
+      }).catch(function () {})
+    ];
+    return Promise.all(tasks);
+  }
+  function fillMenus() {
+    var cutters = state.tools.filter(isCutter);
+    $('ft-tool').innerHTML = '<option value="">' + (cutters.length ? 'None: type the bit' : 'No tools in the Tool Library') + '</option>'
+      + cutters.filter(function (t) { return toolNo(t) != null && toolNo(t) !== ''; }).map(function (t) {
+        return '<option value="' + esc(String(toolNo(t))) + '">' + esc(toolLabel(t)) + '</option>';
+      }).join('');
+    $('ft-material').innerHTML = Object.keys(FEEDS.MATERIALS).map(function (k) {
+      return '<option value="' + k + '" title="' + esc(FEEDS.MATERIALS[k].note) + '">' + esc(FEEDS.MATERIALS[k].name) + '</option>';
+    }).join('');
+    $('ft-unit').textContent = state.imperial ? 'INCH' : 'MM';
+  }
+
+  function stepOf(el, imp) {
+    var id = el.id;
+    if (id === 'ft-rFrom' || id === 'ft-rTo') {
+      var k = ROW_KIND[state.v.test];
+      if (k === 'rpm') return { step: 500, min: 0 };
+      if (k === 'stepover') return { step: 5, min: 5, max: 100 };
+      return { step: imp ? 0.01 : 0.25, min: 0 };
+    }
+    if (id === 'ft-cFrom' || id === 'ft-cTo') return state.v.test === 'tools' ? { step: 5, min: 5, max: 300 } : { step: imp ? 5 : 100, min: 0 };
+    if (id === 'ft-depth') return { step: imp ? 0.01 : 0.25, min: 0 };
+    if (id === 'ft-labelD') return { step: imp ? 0.005 : 0.1, min: 0 };
+    if (id === 'ft-labelH') return { step: imp ? 0.0625 : 1, min: 0, blankOk: true };
+    return null;
+  }
+
+  async function init() {
+    ROOT.style.visibility = 'hidden';
+    setTimeout(function () { ROOT.style.visibility = ''; }, 1500);
+    await readMachine();
+    fillMenus();
+    // A saved tool no longer in the library: typed sizes stay.
+    if (state.v.toolNo && !toolByNo(state.v.toolNo)) state.v.toolNo = '';
+    state.v.toolsList = state.v.toolsList.filter(function (n) { return toolByNo(n); });
+    if (!FEEDS.MATERIALS[state.v.material]) state.v.material = 'mdf';
+    // First open on an inch machine: shop sizes (40 mm -> 1 1/2 in).
+    if (state.fresh && state.imperial) {
+      ['dia', 'slotLength', 'pocketSize', 'gap', 'clearance', 'labelDepth'].forEach(function (k) {
+        state.v[k] = U.roundInches(state.v[k] / MM) * MM;
+      });
+    }
+    state.base = startFor(state.v.dia, state.v.flutes, oneTool().fluteLength);
+    fillForm(); update(); fillResults();
+    ROOT.style.visibility = '';
+
+    U.wireUnitFields(ROOT, { imperial: function () { return state.imperial; }, arrows: false });
+    state.steppers = U.wireSteppers(ROOT, { selector: '.ft-input:not(.ft-text)', imperial: function () { return state.imperial; }, stepOf: stepOf });
+
+    var later = null;
+    ROOT.addEventListener('input', function (e) {
+      if (!e.target.classList.contains('ft-input') || e.target.id === 'ft-note-in') return;
+      clearTimeout(later); later = setTimeout(function () { update(); persist(); }, 150);
+    });
+    // The bit's size or flutes: new starting feeds, so a new grid
+    ['ft-dia', 'ft-flutes'].forEach(function (id) {
+      $(id).addEventListener('change', function () {
+        readForm(); state.v.toolNo = state.v.toolNo && toolByNo(state.v.toolNo) && Math.abs(toolByNo(state.v.toolNo).diameter - state.v.dia) < 1e-3 ? state.v.toolNo : '';
+        restart(); fillForm(); update(); persist();
+      });
+    });
+    $('ft-tool').addEventListener('change', function () {
+      var t = toolByNo(this.value);
+      state.v.toolNo = t ? String(toolNo(t)) : '';
+      if (t) { state.v.dia = t.diameter; state.v.flutes = flutesOf(t); }
+      restart(); fillForm(); update(); persist();
+    });
+    ['ft-material', 'ft-style'].forEach(function (id) {
+      $(id).addEventListener('change', function () {
+        state.v[id === 'ft-material' ? 'material' : 'style'] = this.value;
+        restart(); fillForm(); update(); persist();
+      });
+    });
+    $('ft-test').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      readForm(); state.v.test = b.dataset.v; state.picked = null;
+      fillForm(); update(); persist();
+    });
+    $('ft-labels').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      readForm(); state.v.labels = b.dataset.v; fillForm(); update(); persist();
+    });
+    $('ft-tools').addEventListener('change', function (e) {
+      var n = e.target.dataset.tool; if (n == null) return;
+      var list = state.v.toolsList.filter(function (x) { return x !== n; });
+      if (e.target.checked) list.push(n);
+      if (list.length > 12) { e.target.checked = false; return; }
+      state.v.toolsList = list; state.picked = null;
+      $('ft-tools-count').textContent = list.length + ' picked';
+      update(); persist();
+    });
+    $('ft-reset').addEventListener('click', function () { delete state.v.grids[state.v.test]; state.v.held = {}; state.picked = null; fillForm(); update(); persist(); });
+    $('ft-svg').addEventListener('click', function (e) {
+      var c = e.target.closest('[data-i]'); if (c) pickCell(+c.dataset.i);
+    });
+    $('ft-refine').addEventListener('click', refine);
+    $('ft-save').addEventListener('click', saveResult);
+    $('ft-results').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-del]'); if (!b) return;
+      state.results.splice(+b.dataset.del, 1); fillResults(); persist();
+    });
+    $('ft-savefiles').addEventListener('change', function () { state.v.saveFiles = this.checked; persist(); });
+    $('ft-generate').addEventListener('click', generate);
+    var close = function () { persist(); window.postMessage({ type: 'close-plugin-dialog' }, '*'); };
+    $('ft-close').addEventListener('click', close);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.contains(ROOT)) close(); });
+  }
+  init();
+})();
+</script>

@@ -1,0 +1,28 @@
+{
+  "id": "com.tmuka.feeds-test",
+  "name": "Feeds & Speeds Test",
+  "version": "0.1.0",
+  "minAppVersion": "2.0.88",
+  "configUi": "config.html",
+  "icon": "icon.png",
+  "author": "tmuka",
+  "repository": "https://github.com/tmuka/ncsender-plugin-feeds-test",
+  "description": "Finds the feeds and speeds for an end mill in your material: cuts a labelled grid of test slots or pockets around the starting feeds, varying the spindle RPM, depth of cut, stepover or the tool against the feed rate. Pick the best cell, refine around it, and save the result.",
+  "category": "gcode-generator",
+  "platforms": {
+    "v2": "2.0.88",
+    "pro-v2": "2.0.149"
+  },
+  "events": [],
+  "permissions": [
+    "gcode.modify"
+  ],
+  "toolMenu": [
+    {
+      "id": "open-config",
+      "label": "Feeds & Speeds Test",
+      "icon": "icon.png",
+      "clientOnly": true
+    }
+  ]
+}
