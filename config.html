@@ -75,6 +75,7 @@
   @media (orientation: portrait) { .ft-view svg { max-height: 34vh; } }
   .ft-cell { cursor: pointer; stroke: var(--ft-edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
   .ft-cell.sel { stroke: var(--color-text-primary); stroke-width: 3; }
+  .ft-cell-text { fill: #111; font-family: inherit; font-weight: 700; pointer-events: none; }
   .ft-label { fill: none; stroke: var(--color-text-secondary); stroke-linecap: round; stroke-linejoin: round; }
   .ft-steps { display: flex; gap: 6px; list-style: none; margin: 0 0 8px; padding: 0; }
   .ft-steps li { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--color-text-secondary); padding: 4px 8px 4px 4px; border-radius: 999px; background: var(--color-surface); border: 1px solid var(--color-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -130,8 +131,8 @@
         <div class="ft-card">
           <h3>Test</h3>
           <div class="ft-seg ft-big" id="ft-test" role="group" aria-label="Test">
-            <button type="button" data-v="speeds">Speeds</button>
             <button type="button" data-v="depth">Depth</button>
+            <button type="button" data-v="speeds">Speeds</button>
             <button type="button" data-v="stepover">Stepover</button>
             <button type="button" data-v="tools">Tools</button>
           </div>
@@ -1111,6 +1112,19 @@ var FeedsTest = (function () {
     return out;
   }
 
+  // The order the cells are cut in. Depth and Stepover: easiest first, by
+  // how much each removes (depth or stepover x feed; the RPM is held), so
+  // every cut is at least as hard as the one before and stopping when one
+  // sounds too hard leaves only harder ones. Speeds and Tools: row by row,
+  // slowest feed first, as each row is one spindle speed or one tool.
+  function cutOrder(cells, test) {
+    var load = test === 'depth' ? function (s) { return s.depth * s.feed; }
+      : test === 'stepover' ? function (s) { return s.stepoverPct * s.feed; } : null;
+    return cells.slice().sort(function (a, b) {
+      return (load ? load(a) - load(b) : a.r - b.r) || a.feed - b.feed || a.r - b.r || a.c - b.c;
+    });
+  }
+
   // The grid on the stock: cells, their cutting paths and the labels.
   // p (as settings, plus): slotLength, pocketSize, gap (wall between cells),
   // labels ('off' leaves them out of the program; they are still laid out
@@ -1197,6 +1211,7 @@ var FeedsTest = (function () {
         labels = labels.concat(font.textStrokes(t, left - pad - font.textWidth(t, hh), rowY[r] + rowH[r] / 2 - hh / 2, hh));
       }
     }
+    cutOrder(cells, p.test).forEach(function (q, k) { q.seq = k + 1; });
     for (var i = 0; i < cells.length; i++) {
       var s = cells[i];
       s.x = left + s.c * (cellW + gap); s.y = rowY[s.r]; s.w = cellW; s.h = rowH[s.r];
@@ -1267,13 +1282,13 @@ var FeedsTest = (function () {
     var t = String(text).replace(/[^\x20-\x7e]|[!?~()]/g, '').replace(/\s+/g, ' ').trim();
     return ('(' + t).slice(0, 78) + ')';
   }
-  function cellNote(s, test) {
+  function cellNote(s, test, head) {
     var bits = [Math.round(s.rpm) + ' RPM', 'F' + Math.round(s.feed)];
     if (test === 'depth' || test === 'tools') bits.push('DOC ' + num(s.depth));
     if (test === 'stepover') bits.push('stepover ' + s.stepoverPct + '%');
     if (test === 'tools') bits.push('T' + (s.tool.number || '?'));
     bits.push(num(+s.chip.toFixed(4)) + ' mm/tooth');
-    return note(bits.join(' '));
+    return note((head || '') + bits.join(' '));
   }
 
   // The program. p: the layout's p, plus clearance (mm above Z0), lead (mm
@@ -1371,7 +1386,7 @@ var FeedsTest = (function () {
     emit('G90 G17 G94');
     safe('Safe Z');
 
-    // ----- the cells: row by row, slowest feed first in each row -----
+    // ----- the cells, in cutOrder: the preview numbers them the same -----
     var spinning = null, toolNow = null;
     var spindle = function (rpm) {
       if (spinning === rpm) return;
@@ -1390,13 +1405,13 @@ var FeedsTest = (function () {
     };
     if (p.test !== 'tools' && p.toolChange && p.tool.number > 0) change(p.tool);
 
-    var order = cells.slice().sort(function (a, b) { return a.r - b.r || a.feed - b.feed || a.c - b.c; });
+    var order = cells.slice().sort(function (a, b) { return a.seq - b.seq; });
     order.forEach(function (s) {
       if (p.test === 'tools' && toolNow !== s.tool) {
         change(s.tool);
       }
       spindle(s.rpm);
-      emit(cellNote(s, p.test));
+      emit(cellNote(s, p.test, 'Cut ' + s.seq + ': '));
       if (T.cell === 'slot') slot(s); else pocketCell(s);
     });
 
@@ -1486,7 +1501,7 @@ var FeedsTest = (function () {
   }
 
   return {
-    TESTS: TESTS, LETTERS: LETTERS, MAX_ROWS: MAX_ROWS, MAX_COLS: MAX_COLS,
+    TESTS: TESTS, LETTERS: LETTERS, cutOrder: cutOrder, MAX_ROWS: MAX_ROWS, MAX_COLS: MAX_COLS,
     spread: spread, stepFor: stepFor, round: round, defaults: defaults, refine: refine,
     settings: settings, layout: layout, program: program, note: note
   };
@@ -1505,7 +1520,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
   var MM = 25.4;
 
   var DEFAULTS = {
-    test: 'speeds', toolNo: '', dia: 6.35, flutes: 2, material: 'mdf', style: 'average',
+    test: 'depth', toolNo: '', dia: 6.35, flutes: 2, material: 'mdf', style: 'average',
     grids: {}, held: {}, toolsList: [], slotLength: 40, pocketSize: 25, gap: 6, clearance: 5,
     labels: 'values', labelH: null, labelDepth: 0.3, spindleDelay: 4, saveFiles: false, cutSig: ''
   };
@@ -1769,6 +1784,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
     L.cells.forEach(function (c, i) {
       var sel = state.picked === i;
       out.push('<rect class="ft-cell' + (sel ? ' sel' : '') + '" data-i="' + i + '" x="' + c.x + '" y="' + (y(c.y + c.h)) + '" width="' + c.w + '" height="' + c.h + '" rx="' + Math.min(c.h, c.w) / 2 * (L.pocket ? 0.1 : 1) + '" fill="' + chipColor(c) + '"><title>' + esc(cellText(c)) + '</title></rect>');
+      // its place in the cutting order, to find the last cut after a stop
+      var fs = Math.min(c.h * 0.8, c.w / 3);
+      out.push('<text class="ft-cell-text" x="' + (c.x + c.w / 2) + '" y="' + (y(c.y + c.h / 2) + fs * 0.35).toFixed(2) + '" font-size="' + fs.toFixed(2) + '" text-anchor="middle">' + c.seq + '</text>');
     });
     // Labels not engraved stay in the preview, dimmed
     var sw = Math.max(L.labelDia, W / 400);
@@ -1785,7 +1803,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
     $('ft-size').textContent = sizeText(L.size) + ', X0 Y0 front left';
   }
   function cellText(c) {
-    var s = Math.round(c.rpm) + ' RPM, ' + feedText(c.feed) + ' ' + uFeed() + ', chip ' + chipText(c.chip);
+    var s = 'Cut ' + c.seq + ': ' + Math.round(c.rpm) + ' RPM, ' + feedText(c.feed) + ' ' + uFeed() + ', chip ' + chipText(c.chip);
     if (state.v.test !== 'speeds') s += ', depth ' + lenText(c.depth);
     if (state.v.test === 'stepover') s += ', stepover ' + c.stepoverPct + '%';
     if (state.v.test === 'tools') s = 'T' + c.tool.number + ' ' + s;
@@ -1796,7 +1814,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
   function fillPicked() {
     var L = state.last && state.last.layout, c = L && state.picked != null ? L.cells[state.picked] : null;
     $('ft-refine').disabled = $('ft-save').disabled = !c;
-    $('ft-picked-name').textContent = c ? c.name : 'none yet';
+    $('ft-picked-name').textContent = c ? 'Cut ' + c.seq + ' · ' + c.name : 'none yet';
     var stats = c ? [[String(Math.round(c.rpm)), 'RPM'], [feedText(c.feed), 'Feed ' + uFeed()], [lenText(c.depth), 'Depth ' + uLen()], [chipText(c.chip).split(' ')[0], 'Chip ' + uLen() + '/tooth']] : [];
     if (c && state.v.test === 'stepover') stats[2] = [c.stepoverPct + '%', 'Stepover'];
     $('ft-picked').innerHTML = stats.map(function (s) { return '<div class="ft-stat"><b>' + s[0] + '</b><span>' + s[1] + '</span></div>'; }).join('');
@@ -2016,7 +2034,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
           Object.keys(v).forEach(function (k) { if (s.v[k] !== undefined && s.v[k] !== null) v[k] = s.v[k]; });
           v.labelH = s.v.labelH > 0 ? s.v.labelH : null;
           if (v.labels !== 'off') v.labels = 'values';
-          if (!FeedsTest.TESTS[v.test]) v.test = 'speeds';
+          if (!FeedsTest.TESTS[v.test]) v.test = 'depth';
           state.v = v;
         }
         if (s && Array.isArray(s.results)) state.results = s.results;

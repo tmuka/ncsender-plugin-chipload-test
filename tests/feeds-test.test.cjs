@@ -183,8 +183,8 @@ test('the spindle changes speed once per row, the slowest feed first in each row
   const r = F.program(params('speeds'));
   const m3 = r.gcode.split('\n').filter((l) => /^M3 /.test(l));
   assert.deepEqual(m3.map((l) => +l.match(/S(\d+)/)[1]), [13500, 18000, 22500]);
-  const cuts = r.gcode.split('\n').filter((l) => /^\(\d+ RPM F\d+/.test(l)).slice(15)
-    .map((l) => l.match(/^\((\d+) RPM F(\d+)/).slice(1).map(Number));
+  const cuts = r.gcode.split('\n').filter((l) => /^\(Cut \d+: \d+ RPM F\d+/.test(l))
+    .map((l) => l.match(/^\(Cut \d+: (\d+) RPM F(\d+)/).slice(1).map(Number));
   const p = params('speeds');
   assert.deepEqual(cuts.slice(0, 5), p.cols.map((f) => [13500, Math.round(f)]));
   assert.equal((r.gcode.match(/^G4 P4$/gm) || []).length, 3, 'a wait after each speed change');
@@ -217,6 +217,29 @@ test('the machine limits hold a cell back, and say so', () => {
   assert.ok(r.warnings.some((w) => /held to the machine max 5000/.test(w)));
   assert.ok(r.warnings.some((w) => /spindle max 20000/.test(w)));
   assert.ok(r.warnings.some((w) => /spindle min 15000/.test(w)));
+});
+
+test('Depth and Stepover cut easiest first; the G-code follows the numbers on the preview', () => {
+  for (const [name, load] of [['depth', (c) => c.depth * c.feed], ['stepover', (c) => c.stepoverPct * c.feed]]) {
+    const r = F.program(params(name));
+    assert.equal(r.problem, undefined);
+    const bySeq = r.layout.cells.slice().sort((a, b) => a.seq - b.seq);
+    assert.deepEqual(bySeq.map((c) => c.seq), bySeq.map((_, i) => i + 1));
+    for (let i = 1; i < bySeq.length; i++) assert.ok(load(bySeq[i]) >= load(bySeq[i - 1]) - 1e-9, name + ' cut ' + (i + 1));
+    const seqs = r.gcode.split('\n').filter((l) => /^\(Cut \d+:/.test(l)).map((l) => +l.match(/^\(Cut (\d+)/)[1]);
+    assert.deepEqual(seqs, bySeq.map((c) => c.seq));
+    // and each cut where its cell is: the first cut move after its note is inside it
+    const lines = r.gcode.split('\n');
+    for (const c of bySeq) {
+      const at = lines.findIndex((l) => l.startsWith('(Cut ' + c.seq + ':'));
+      const mv = lines.slice(at).find((l) => /^G[01] .*X/.test(l));
+      const x = +mv.match(/X(-?[\d.]+)/)[1], y = +mv.match(/Y(-?[\d.]+)/)[1];
+      assert.ok(x >= c.x - 1e-3 && x <= c.x + c.w + 1e-3 && y >= c.y - 1e-3 && y <= c.y + c.h + 1e-3, name + ' cut ' + c.seq);
+    }
+  }
+  // Speeds: still a row per spindle speed
+  const sp = F.layout(params('speeds')).cells.slice().sort((a, b) => a.seq - b.seq);
+  assert.deepEqual(sp.map((c) => c.r), sp.map((c) => c.r).slice().sort((a, b) => a - b));
 });
 
 test('labels: always the values; off still lays them out but leaves them out of the program', () => {

@@ -1,7 +1,7 @@
 {
   "id": "com.tmuka.chipload-test",
   "name": "Chipload Test",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "minAppVersion": "2.0.88",
   "configUi": "config.html",
   "icon": "icon.png",

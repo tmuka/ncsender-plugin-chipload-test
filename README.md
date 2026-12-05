@@ -8,14 +8,14 @@ feeds for the bit. You pick the cell that cut best (clean chips, no burning, a s
 Like ncLaser's material test (power across, speed up), for a spindle: the columns are feed rates and the rows are
 what the test varies.
 
-![The Speeds test in aluminum: a 3 x 5 grid of slots, coloured by chip load](docs/images/speeds.png)
+![The Depth test in aluminum: a 3 x 4 grid of slots, coloured by chip load and numbered in cutting order](docs/images/depth.png)
 
 ## Tests
 
 | Test | Rows | Columns | Each cell |
 | --- | --- | --- | --- |
+| **Depth** (the default) | Depth of cut | Feed rate | One slot at that depth, at one RPM: finds how deep and fast the machine cuts |
 | **Speeds** | Spindle RPM | Feed rate | One slot at one depth of cut: finds the chip load |
-| **Depth** | Depth of cut | Feed rate | One slot at that depth, at one RPM: finds how deep a pass the machine takes |
 | **Stepover** | Stepover % | Feed rate | A small pocket cleared back and forth: compare the floors for finish |
 | **Tools** | One tool each (from the Tool Library) | % of each tool's own starting feed | One slot, each tool at its own RPM and depth: compares bits |
 
@@ -45,9 +45,15 @@ what the test varies.
 
 Written in mm (`G21`, then `G20` again on an inch machine), with X0 Y0 at the **front left corner** of the test
 (labels included) and Z0 on **top of the stock**. Every line is printable ASCII, 79 characters at most, with no
-`!`, `?` or `~`, so Grbl, grblHAL and FluidNC all take it. Cells run row by row, the slowest feed first in each row,
-the spindle changing speed (and waiting the Spindle Delay) once per row.
+`!`, `?` or `~`, so Grbl, grblHAL and FluidNC all take it.
 
+**Cut order:** the preview numbers each cell in the order it's cut, and the program notes each one (`Cut 5: ...`).
+Depth and Stepover cut easiest first, by how much each cell removes (depth or stepover x feed, at one RPM), so every
+cut is at least as hard as the one before: stop the job when one gets too aggressive for you, and the cells left are
+all harder. Speeds and Tools run row by row, the slowest feed first in each row, as each row is one spindle speed
+(with the Spindle Delay) or one tool.
+
+With a 1/4" bit the RPM is mostly settled (about 18,000), so **Depth** is the test to start with in a new material.
 Clamp the scrap well, keep the dust shoe off the cells to watch and listen, and stop the job if a cell sounds wrong.
 The starting numbers are a start, not a promise: this plugin is how you check them on your machine.
 

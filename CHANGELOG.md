@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.3.0: Easiest cuts first, values on every label
+
+- **Depth** is the first and default test: with a 1/4" bit the RPM is mostly settled, so depth and feed are what to
+  find in a new material.
+- Depth and Stepover cut easiest first, by how much each cell removes (depth or stepover x feed), so each cut is at
+  least as hard as the one before: stop when one is too aggressive, and only harder ones are left. Speeds and Tools
+  still run row by row.
+- The preview numbers each cell in cutting order; the program's notes say `Cut 5: ...` and the picked cell shows it.
 
 - Labels are always the values (no more A1, B2): the preview shows them even with **Engraved Labels** Off, dimmed,
   and Off only leaves them out of the program. The picked cell is named by its values.
