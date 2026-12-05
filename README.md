@@ -28,8 +28,10 @@ what the test varies.
 - **Bits:** only end mills from the Tool Library are offered (flat, ball, bull nose, surfacing, compression); drills,
   V-bits, thread mills, roundovers and the like are left out, since a slot or pocket would break them.
 - **The preview** colours each cell by its chip load against the material's: thin (may rub), near, heavy, very heavy.
-- **Labels:** rows A, B, C from the front, columns 1, 2, 3 from the left, engraved shallow with the same bit
-  (or the values themselves, when they fit, or none). The program's header lists every cell's setting.
+- **Labels:** each row's and column's value (RPM, depth, stepover or tool beside the rows, feed above the
+  columns), engraved shallow with the same bit. Column values too long to lie flat stand upright, in two lines when
+  the columns are narrow. **Engraved Labels Off** leaves them out of the program, but the preview still shows them,
+  dimmed. The program's header lists every cell's setting.
 - **Slots** ramp in at the material's ramp angle (`ncsender-feeds`' `ramp`) and cut the full slot at depth. **Pockets**
   ramp in along their first row.
 - **Tool changes:** with a tool changer the program starts with `M6 T<n>` for a Tool Library bit; the Tools test changes

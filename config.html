@@ -75,7 +75,6 @@
   @media (orientation: portrait) { .ft-view svg { max-height: 34vh; } }
   .ft-cell { cursor: pointer; stroke: var(--ft-edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
   .ft-cell.sel { stroke: var(--color-text-primary); stroke-width: 3; }
-  .ft-cell-text { fill: #111; font-family: inherit; font-weight: 700; pointer-events: none; }
   .ft-label { fill: none; stroke: var(--color-text-secondary); stroke-linecap: round; stroke-linejoin: round; }
   .ft-steps { display: flex; gap: 6px; list-style: none; margin: 0 0 8px; padding: 0; }
   .ft-steps li { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--color-text-secondary); padding: 4px 8px 4px 4px; border-radius: 999px; background: var(--color-surface); border: 1px solid var(--color-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -207,8 +206,7 @@
             <label id="ft-labels-l">Engraved Labels</label>
             <div class="ft-seg" id="ft-labels" role="group" aria-labelledby="ft-labels-l">
               <button type="button" data-v="off">Off</button>
-              <button type="button" data-v="letters">A1, B2</button>
-              <button type="button" data-v="values">Values</button>
+              <button type="button" data-v="values">On</button>
             </div>
           </div>
           <div class="ft-row" id="ft-label-fields">
@@ -1115,9 +1113,10 @@ var FeedsTest = (function () {
 
   // The grid on the stock: cells, their cutting paths and the labels.
   // p (as settings, plus): slotLength, pocketSize, gap (wall between cells),
-  // labels ('off' | 'letters' | 'values'), labelH, rowText(v, r), colText(v,
-  // c) for 'values'. Returns { cells: [settings + x, y, w, h], labels:
-  // [strokes], labelDia, labelH, size: [w, h], problems: [] }.
+  // labels ('off' leaves them out of the program; they are still laid out
+  // and drawn), labelH, rowText(v, r), colText(v, c): the values. Returns
+  // { cells: [settings + x, y, w, h, name], labels: [strokes], engrave,
+  // labelDia, labelH, size: [w, h], problems: [] }.
   function layout(p) {
     var cells = settings(p), problems = [];
     var len = p.lenText || function (mm) { return round(mm, 0.1) + ' mm'; };
@@ -1141,7 +1140,7 @@ var FeedsTest = (function () {
     // Tools: every row's tool must have a number to change to
     if (p.test === 'tools') {
       (p.tools || []).forEach(function (t, i) {
-        if (!(t.number > 0)) problems.push('Row ' + LETTERS.charAt(i) + ': the tool needs a tool number to change to');
+        if (!(t.number > 0)) problems.push((t.name || 'Row ' + (i + 1)) + ': the tool needs a tool number to change to');
       });
     }
     var pocket = TESTS[p.test].cell === 'pocket';
@@ -1161,9 +1160,11 @@ var FeedsTest = (function () {
     }
     // Labels are cut with the last tool the program has in the spindle.
     var labelDia = p.test === 'tools' && rowsN ? p.tools[rowsN - 1].dia : p.tool.dia;
-    var mode = p.labels || 'letters', labels = [];
-    var rowText = mode === 'values' && p.rowText ? p.rowText : function (v, i) { return LETTERS.charAt(i); };
-    var colText = mode === 'values' && p.colText ? p.colText : function (v, i) { return String(i + 1); };
+    // The values are always laid out, so the preview shows them; off only
+    // leaves them out of the program.
+    var engrave = p.labels !== 'off', labels = [];
+    var rowText = p.rowText || function (v) { return v && typeof v === 'object' ? 'T' + v.number : String(v); };
+    var colText = p.colText || function (v) { return String(v); };
     // Auto: 3.5x the bit (legible from 3x), at least 5 mm
     var h = p.labelH > 0 ? p.labelH : Math.max(5, 3.5 * labelDia);
     var pad = Math.max(gap, labelDia) + labelDia / 2;
@@ -1171,7 +1172,7 @@ var FeedsTest = (function () {
     // than a legible label), the slot in the middle of its band.
     var rowY = [], y = 0, band = [];
     for (r = 0; r < rowsN; r++) {
-      var need = mode === 'off' ? 0 : h + labelDia + 1;
+      var need = h + labelDia + 1;
       band.push(Math.max(rowH[r] + gap, need));
     }
     for (r = 0; r < rowsN; r++) {
@@ -1181,7 +1182,7 @@ var FeedsTest = (function () {
     var gridTop = rowsN ? rowY[rowsN - 1] + rowH[rowsN - 1] : 0;
     var left = 0, smallest = Infinity;
     var rowsV = p.test === 'tools' ? p.tools : p.rows;
-    if (mode !== 'off' && rowsN) {
+    if (rowsN) {
       var widest = 0;
       for (r = 0; r < rowsN; r++) widest = Math.max(widest, font.textWidth(rowText(rowsV[r], r), 1));
       // Row labels as tall as the row pitch allows
@@ -1199,26 +1200,44 @@ var FeedsTest = (function () {
     for (var i = 0; i < cells.length; i++) {
       var s = cells[i];
       s.x = left + s.c * (cellW + gap); s.y = rowY[s.r]; s.w = cellW; s.h = rowH[s.r];
-      s.name = LETTERS.charAt(s.r) + (s.c + 1);
+      s.name = rowText(rowsV[s.r], s.r) + ' / ' + colText(p.cols[s.c], s.c);
     }
     var width = left + p.cols.length * (cellW + gap) - gap;
-    if (mode !== 'off' && p.cols.length) {
+    if (p.cols.length) {
       var wc = 0;
       for (var c = 0; c < p.cols.length; c++) wc = Math.max(wc, font.textWidth(colText(p.cols[c], c), 1));
       // a bit's width of wall between neighbouring labels, as between letters
-      var hc = Math.min(h, (cellW + gap - 2 * labelDia) / wc);
-      smallest = Math.min(smallest, hc);
+      var room = cellW + gap - 2 * labelDia;
+      // Upright, a label's cut is its height plus the bit; half a bit of
+      // wall is enough between them (the strokes run across it, not along).
+      var hc = Math.min(h, room / wc), hu = Math.min(h, cellW + gap - 1.5 * labelDia);
       var top = gridTop + pad;
-      for (c = 0; c < p.cols.length; c++) {
-        var tc = colText(p.cols[c], c);
-        labels = labels.concat(font.textStrokes(tc, left + c * (cellW + gap) + cellW / 2 - font.textWidth(tc, hc) / 2, top, hc));
+      if (hc >= hu) {
+        smallest = Math.min(smallest, hc);
+        for (c = 0; c < p.cols.length; c++) {
+          var tc = colText(p.cols[c], c);
+          labels = labels.concat(font.textStrokes(tc, left + c * (cellW + gap) + cellW / 2 - font.textWidth(tc, hc) / 2, top, hc));
+        }
+      } else {
+        // Too long to fit flat (a 4-digit feed over a short slot): upright,
+        // read from the front. Columns too narrow to engrave legibly take
+        // turns in two lines, so each label has two columns' width.
+        var two = hu < 3 * labelDia && p.cols.length > 1;
+        if (two) hu = Math.min(h, 2 * (cellW + gap) - 1.5 * labelDia);
+        smallest = Math.min(smallest, hu);
+        var lift = wc * hu + pad;
+        for (c = 0; c < p.cols.length; c++) {
+          var cx = left + c * (cellW + gap) + cellW / 2 + hu / 2, cy = top + (two && c % 2 ? lift : 0);
+          labels = labels.concat(font.textStrokes(colText(p.cols[c], c), 0, 0, hu).map(function (st) {
+            return st.map(function (q) { return { x: cx - q.y, y: cy + q.x }; });
+          }));
+        }
       }
     }
     // A label is legible when its strokes are well apart: about 3x the bit.
-    if (mode !== 'off' && isFinite(smallest) && smallest < 3 * labelDia) {
-      problems.push(mode === 'values'
-        ? 'The values are too long to label legibly with a ' + len(labelDia) + ' bit: pick A1, B2 labels, or a longer Slot Length'
-        : 'The labels are too small for a ' + len(labelDia) + ' bit: raise the Gap or Label Height');
+    if (engrave && isFinite(smallest) && smallest < 3 * labelDia) {
+      problems.push('The labels are too small to engrave with a ' + len(labelDia) + ' bit: a longer ' +
+        (pocket ? 'Pocket Size' : 'Slot Length') + ', a wider Gap, or Engraved Labels Off');
     }
     // Everything, the labels' cut width too, right of and behind X0 Y0.
     var minX = 0, minY = 0, maxX = width, maxY = gridTop;
@@ -1233,7 +1252,7 @@ var FeedsTest = (function () {
       cells.forEach(function (q) { q.x += dx; q.y += dy; });
       labels.forEach(function (st) { st.forEach(function (q) { q.x += dx; q.y += dy; }); });
     }
-    return { cells: cells, labels: labels, labelDia: labelDia, labelH: isFinite(smallest) ? smallest : 0,
+    return { cells: cells, labels: labels, engrave: engrave, labelDia: labelDia, labelH: isFinite(smallest) ? smallest : 0,
       size: [round(maxX + dx, 0.001), round(maxY + dy, 0.001)], problems: problems, pocket: pocket };
   }
 
@@ -1249,7 +1268,7 @@ var FeedsTest = (function () {
     return ('(' + t).slice(0, 78) + ')';
   }
   function cellNote(s, test) {
-    var bits = [s.name + ':', Math.round(s.rpm) + ' RPM', 'F' + Math.round(s.feed)];
+    var bits = [Math.round(s.rpm) + ' RPM', 'F' + Math.round(s.feed)];
     if (test === 'depth' || test === 'tools') bits.push('DOC ' + num(s.depth));
     if (test === 'stepover') bits.push('stepover ' + s.stepoverPct + '%');
     if (test === 'tools') bits.push('T' + (s.tool.number || '?'));
@@ -1336,7 +1355,7 @@ var FeedsTest = (function () {
     emit(note('Chipload Test: ' + T.name + ', ' + (p.material || 'material') + (p.style && p.style !== 'average' ? ', ' + p.style : '')));
     if (p.test === 'tools') {
       p.tools.forEach(function (t, i) {
-        emit(note('Row ' + LETTERS.charAt(i) + ': T' + (t.number || '?') + ', ' + num(t.dia) + ' mm, ' + t.flutes + (t.flutes === 1 ? ' flute' : ' flutes') + (t.name ? ', ' + t.name : '')));
+        emit(note('Row ' + (i + 1) + ': T' + (t.number || '?') + ', ' + num(t.dia) + ' mm, ' + t.flutes + (t.flutes === 1 ? ' flute' : ' flutes') + (t.name ? ', ' + t.name : '')));
       });
     } else {
       // the name last: a long one is cut, not the size
@@ -1438,7 +1457,7 @@ var FeedsTest = (function () {
     }
 
     // ----- labels, with the tool now in the spindle -----
-    if (L.labels.length) {
+    if (L.engrave && L.labels.length) {
       var lt = p.test === 'tools' ? toolNow || p.tools[p.tools.length - 1] : p.tool;
       var ld = p.labelDepth > 0 ? p.labelDepth : 0.3;
       var lf = p.labelFeed > 0 ? p.labelFeed : (lt.feed || p.feed || 1000);
@@ -1488,7 +1507,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
   var DEFAULTS = {
     test: 'speeds', toolNo: '', dia: 6.35, flutes: 2, material: 'mdf', style: 'average',
     grids: {}, held: {}, toolsList: [], slotLength: 40, pocketSize: 25, gap: 6, clearance: 5,
-    labels: 'letters', labelH: null, labelDepth: 0.3, spindleDelay: 4, saveFiles: false, cutSig: ''
+    labels: 'values', labelH: null, labelDepth: 0.3, spindleDelay: 4, saveFiles: false, cutSig: ''
   };
   var state = {
     v: JSON.parse(JSON.stringify(DEFAULTS)), results: [], imperial: false, atc: false, toolById: false,
@@ -1750,13 +1769,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
     L.cells.forEach(function (c, i) {
       var sel = state.picked === i;
       out.push('<rect class="ft-cell' + (sel ? ' sel' : '') + '" data-i="' + i + '" x="' + c.x + '" y="' + (y(c.y + c.h)) + '" width="' + c.w + '" height="' + c.h + '" rx="' + Math.min(c.h, c.w) / 2 * (L.pocket ? 0.1 : 1) + '" fill="' + chipColor(c) + '"><title>' + esc(cellText(c)) + '</title></rect>');
-      var fs = Math.min(c.h * 0.7, c.w / 3.2);
-      out.push('<text class="ft-cell-text" x="' + (c.x + c.w / 2) + '" y="' + (y(c.y + c.h / 2) + fs * 0.35) + '" font-size="' + fs.toFixed(2) + '" text-anchor="middle">' + c.name + '</text>');
     });
+    // Labels not engraved stay in the preview, dimmed
     var sw = Math.max(L.labelDia, W / 400);
+    out.push('<g' + (L.engrave ? '' : ' opacity=".35"') + '>');
     L.labels.forEach(function (st) {
       out.push('<polyline class="ft-label" stroke-width="' + sw + '" points="' + st.map(function (q) { return q.x.toFixed(2) + ',' + y(q.y).toFixed(2); }).join(' ') + '"/>');
     });
+    out.push('</g>');
     // X0 Y0
     var o = Math.max(W, H) * 0.05;
     out.push('<path d="M0 ' + H + 'h' + o + 'M0 ' + H + 'v' + (-o) + '" stroke="var(--ft-bad)" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/>');
@@ -1765,7 +1785,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
     $('ft-size').textContent = sizeText(L.size) + ', X0 Y0 front left';
   }
   function cellText(c) {
-    var s = c.name + ': ' + Math.round(c.rpm) + ' RPM, ' + feedText(c.feed) + ' ' + uFeed() + ', chip ' + chipText(c.chip);
+    var s = Math.round(c.rpm) + ' RPM, ' + feedText(c.feed) + ' ' + uFeed() + ', chip ' + chipText(c.chip);
     if (state.v.test !== 'speeds') s += ', depth ' + lenText(c.depth);
     if (state.v.test === 'stepover') s += ', stepover ' + c.stepoverPct + '%';
     if (state.v.test === 'tools') s = 'T' + c.tool.number + ' ' + s;
@@ -1776,7 +1796,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
   function fillPicked() {
     var L = state.last && state.last.layout, c = L && state.picked != null ? L.cells[state.picked] : null;
     $('ft-refine').disabled = $('ft-save').disabled = !c;
-    $('ft-picked-name').textContent = c ? c.name + (state.v.test === 'tools' ? ' · T' + c.tool.number : '') : 'none yet';
+    $('ft-picked-name').textContent = c ? c.name : 'none yet';
     var stats = c ? [[String(Math.round(c.rpm)), 'RPM'], [feedText(c.feed), 'Feed ' + uFeed()], [lenText(c.depth), 'Depth ' + uLen()], [chipText(c.chip).split(' ')[0], 'Chip ' + uLen() + '/tooth']] : [];
     if (c && state.v.test === 'stepover') stats[2] = [c.stepoverPct + '%', 'Stepover'];
     $('ft-picked').innerHTML = stats.map(function (s) { return '<div class="ft-stat"><b>' + s[0] + '</b><span>' + s[1] + '</span></div>'; }).join('');
@@ -1995,6 +2015,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FeedsTest;
           var v = JSON.parse(JSON.stringify(DEFAULTS));
           Object.keys(v).forEach(function (k) { if (s.v[k] !== undefined && s.v[k] !== null) v[k] = s.v[k]; });
           v.labelH = s.v.labelH > 0 ? s.v.labelH : null;
+          if (v.labels !== 'off') v.labels = 'values';
           if (!FeedsTest.TESTS[v.test]) v.test = 'speeds';
           state.v = v;
         }

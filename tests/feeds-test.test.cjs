@@ -18,7 +18,7 @@ function params(testName, extra = {}) {
     rows: kind ? F.spread(d.rFrom, d.rTo, d.rows, F.stepFor(kind, d.rFrom, d.rTo)) : [],
     cols: F.spread(d.cFrom, d.cTo, d.cols, F.stepFor(testName === 'tools' ? 'feedPct' : 'feed', d.cFrom, d.cTo)),
     tool: T5, tools: [T5, T7], rpm: 18000, feed: 2743, plunge: 823, depth: 3.175, stepoverPct: 45,
-    slotLength: 40, pocketSize: 25, gap: 6, labels: 'letters', clearance: 5, rampAngle: 5,
+    slotLength: 40, pocketSize: 25, gap: 6, labels: 'values', clearance: 5, rampAngle: 5,
     safeZCommand: true, spindleDelay: 4, toolChange: true, lim: LIM, material: 'MDF / Plywood',
   }, extra);
 }
@@ -183,8 +183,10 @@ test('the spindle changes speed once per row, the slowest feed first in each row
   const r = F.program(params('speeds'));
   const m3 = r.gcode.split('\n').filter((l) => /^M3 /.test(l));
   assert.deepEqual(m3.map((l) => +l.match(/S(\d+)/)[1]), [13500, 18000, 22500]);
-  const order = r.gcode.split('\n').filter((l) => /^\([A-Z]\d+:/.test(l)).slice(15).map((l) => l.slice(1, 3));
-  assert.deepEqual(order.slice(0, 5), ['A1', 'A2', 'A3', 'A4', 'A5']);
+  const cuts = r.gcode.split('\n').filter((l) => /^\(\d+ RPM F\d+/.test(l)).slice(15)
+    .map((l) => l.match(/^\((\d+) RPM F(\d+)/).slice(1).map(Number));
+  const p = params('speeds');
+  assert.deepEqual(cuts.slice(0, 5), p.cols.map((f) => [13500, Math.round(f)]));
   assert.equal((r.gcode.match(/^G4 P4$/gm) || []).length, 3, 'a wait after each speed change');
 });
 
@@ -217,13 +219,37 @@ test('the machine limits hold a cell back, and say so', () => {
   assert.ok(r.warnings.some((w) => /spindle min 15000/.test(w)));
 });
 
-test('labels: letters, values or none; refused when too small for the bit', () => {
-  const letters = F.layout(params('speeds'));
-  assert.ok(letters.labels.length > 0);
-  assert.ok(letters.labelH >= 3 * 6.35);
-  assert.equal(F.layout(params('speeds', { labels: 'off' })).labels.length, 0);
-  const tight = F.layout(params('speeds', { labels: 'values', rowText: (v) => String(v), colText: (v) => String(v), slotLength: 20, gap: 2 }));
-  assert.ok(tight.problems.some((p) => /too long to label legibly/.test(p)));
+test('labels: always the values; off still lays them out but leaves them out of the program', () => {
+  const on = F.layout(params('speeds'));
+  assert.ok(on.labels.length > 0 && on.engrave);
+  assert.equal(on.cells[0].name, '13500 / ' + params('speeds').cols[0]);
+  const off = F.layout(params('speeds', { labels: 'off' }));
+  assert.equal(off.labels.length, on.labels.length, 'the preview still has them');
+  assert.deepEqual(off.size, on.size, 'the grid does not move');
+  assert.equal(off.engrave, false);
+  const cut = (g) => g.split('\n').some((l) => /^\(Labels:/.test(l));
+  assert.ok(cut(F.program(params('speeds')).gcode));
+  assert.ok(!cut(F.program(params('speeds', { labels: 'off' })).gcode));
+  const tight = { slotLength: 20, gap: 2, cols: [2000] }; // one column: no room to take turns
+  assert.ok(F.layout(params('speeds', tight)).problems.some((p) => /too small to engrave/.test(p)));
+  assert.ok(!F.layout(params('speeds', Object.assign({ labels: 'off' }, tight))).problems.some((p) => /engrave/.test(p)));
+  // 4-digit feeds over a short pocket stand upright, in two lines, legible
+  const st = F.layout(params('stepover', { cols: [1000, 1500, 2000, 2500, 3000] }));
+  assert.equal(st.problems.length, 0, st.problems.join());
+  assert.ok(st.labelH >= 3 * 6.35);
+  const x0 = Math.min(...st.cells.map((c) => c.x));
+  const ys = st.labels.filter((s) => s.every((q) => q.x >= x0)).map((s) => Math.min(...s.map((q) => q.y)));
+  assert.ok(ys.length > 0);
+  const grid = Math.max(...st.cells.map((c) => c.y + c.h));
+  assert.ok(Math.min(...ys) > grid, 'labels behind the grid');
+  // Pockets too narrow for one line of upright labels take turns in two
+  const two = F.layout(params('stepover', { pocketSize: 19.1, cols: [1000, 1500, 2000, 2500, 3000] }));
+  assert.equal(two.problems.length, 0, two.problems.join());
+  const mids = [0, 1].map((c) => { const k = two.cells.find((q) => q.r === 0 && q.c === c); return k.x + k.w / 2; });
+  const low = (mid) => Math.min(...two.labels.filter((s) => {
+    const ax = s.reduce((t, q) => t + q.x, 0) / s.length; return Math.abs(ax - mid) < 19.1 / 2;
+  }).flat().map((q) => q.y));
+  assert.ok(low(mids[1]) > low(mids[0]) + 20, 'the second column\'s label is on the line behind');
   assert.match(F.program(params('speeds', { slotLength: 10 })).problem, /Slot Length must be at least 3x the bit/);
 });
 
@@ -283,7 +309,7 @@ test('unknown machine limits: feeds stop at the 4000 mm/min starting cap', () =>
 
 test('rows that round to the same value, and a tool without a number, are refused', () => {
   assert.match(F.program(params('depth', { rows: [0.05, 0.1, 0.1] })).problem, /Two rows/);
-  assert.match(F.program(params('tools', { tools: [Object.assign({}, T7, { number: 0 }), T5] })).problem, /Row A: the tool needs a tool number/);
+  assert.match(F.program(params('tools', { tools: [Object.assign({}, T7, { number: 0 }), T5] })).problem, /O flute: the tool needs a tool number/);
 });
 
 // ncsender-feeds 0.2.0: a 0.5 mm 1-flute bit in aluminum starts at 24000 RPM

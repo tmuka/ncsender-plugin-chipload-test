@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Labels are always the values (no more A1, B2): the preview shows them even with **Engraved Labels** Off, dimmed,
+  and Off only leaves them out of the program. The picked cell is named by its values.
+- Column values too long to lie flat (4-digit feeds over a short slot or pocket) stand upright, in two lines when the
+  columns are narrow, so they fit the bit instead of refusing the grid.
+
 ## 0.2.1: Steps and a tap guide on the preview
 
 - Numbered steps over the preview (Set up, Generate & cut, Tap the best cut, Refine or save) with the current one
